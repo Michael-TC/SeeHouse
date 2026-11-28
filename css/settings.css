@@ -1,0 +1,134 @@
+#page-settings .settings-content {
+    padding: var(--spacing-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-lg);
+}
+
+#page-settings .settings-section {
+    background-color: var(--bg-primary);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-md) var(--spacing-lg);
+}
+
+#page-settings .settings-section-title {
+    font-size: var(--font-sm);
+    color: var(--text-secondary);
+    margin-bottom: var(--spacing-md);
+    padding-bottom: var(--spacing-xs);
+    border-bottom: 1px solid var(--item-border);
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    padding-left: 0;
+}
+
+#page-settings .settings-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--spacing-md) 0;
+    gap: var(--spacing-md);
+}
+
+#page-settings .settings-item + .settings-item {
+    border-top: 1px solid var(--item-border);
+}
+
+#page-settings .settings-item:last-child {
+    padding-bottom: 0;
+}
+
+#page-settings .settings-item-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#page-settings .settings-item-label {
+    font-size: var(--font-md);
+    color: var(--text-primary);
+}
+
+#page-settings .settings-item-desc {
+    font-size: var(--font-xs);
+    color: var(--text-secondary);
+}
+
+.theme-selector {
+    display: flex;
+    gap: var(--spacing-sm);
+    flex-wrap: wrap;
+}
+
+.theme-btn {
+    padding: var(--spacing-sm) var(--spacing-lg);
+    border: 1px solid var(--item-border);
+    border-radius: var(--radius-xl);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: var(--font-sm);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.theme-btn.active {
+    background: var(--accent-color);
+    color: var(--text-on-accent);
+    border-color: var(--accent-color);
+}
+
+.theme-btn:active {
+    transform: scale(0.95);
+}
+
+.page-password {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-primary);
+    z-index: 100;
+    transform: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.page-password.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.password-card {
+    text-align: center;
+    width: 90%;
+    max-width: 320px;
+}
+
+.password-icon {
+    font-size: 48px;
+    color: var(--accent-color);
+    margin-bottom: var(--spacing-xl);
+}
+
+.password-title {
+    font-size: var(--font-xl);
+    color: var(--text-primary);
+    margin-bottom: var(--spacing-xl);
+}
+
+.password-input-row {
+    display: flex;
+    gap: var(--spacing-sm);
+}
+
+.password-input-row .form-input {
+    flex: 1;
+}
+
+.password-error {
+    color: var(--danger-color);
+    font-size: var(--font-sm);
+    margin-top: var(--spacing-sm);
+    text-align: left;
+}
