@@ -1,25 +1,34 @@
 var DB = (function() {
     var DB_NAME = 'seehouse';
-    var DB_VERSION = 1;
+    var DB_VERSION = 2;
     var STORES = ['houses', 'photos', 'notes', 'settings'];
     var _db = null;
     var urlCache = {};
 
     function open() {
         if (_db) return Promise.resolve(_db);
+        return openAtVersion(DB_VERSION);
+    }
+
+    function openAtVersion(version) {
         return new Promise(function(resolve, reject) {
             if (!window.indexedDB) {
                 reject(new Error('当前浏览器不支持 IndexedDB'));
                 return;
             }
-            var req = indexedDB.open(DB_NAME, DB_VERSION);
+            var req = indexedDB.open(DB_NAME, version);
             req.onupgradeneeded = function() {
                 var db = req.result;
                 if (!db.objectStoreNames.contains('houses')) {
                     db.createObjectStore('houses', { keyPath: 'id' });
                 }
+                var photoStore;
                 if (!db.objectStoreNames.contains('photos')) {
-                    var photoStore = db.createObjectStore('photos', { keyPath: 'id' });
+                    photoStore = db.createObjectStore('photos', { keyPath: 'id' });
+                } else {
+                    photoStore = req.transaction.objectStore('photos');
+                }
+                if (!photoStore.indexNames.contains('houseId')) {
                     photoStore.createIndex('houseId', 'houseId', { unique: false });
                 }
                 if (!db.objectStoreNames.contains('notes')) {
@@ -30,7 +39,17 @@ var DB = (function() {
                 }
             };
             req.onsuccess = function() {
-                _db = req.result;
+                var db = req.result;
+                var missing = STORES.filter(function(n) {
+                    return !db.objectStoreNames.contains(n);
+                });
+                if (missing.length) {
+                    var nextVersion = db.version + 1;
+                    db.close();
+                    resolve(openAtVersion(nextVersion));
+                    return;
+                }
+                _db = db;
                 resolve(_db);
             };
             req.onerror = function() {
