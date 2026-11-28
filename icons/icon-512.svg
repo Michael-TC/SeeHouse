@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#007aff"/>
-  <text x="256" y="200" font-size="120" text-anchor="middle" fill="white">🤖</text>
-  <text x="256" y="320" font-size="64" font-weight="bold" text-anchor="middle" fill="white" font-family="sans-serif">LocalAI</text>
-  <text x="256" y="380" font-size="36" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="sans-serif">小说</text>
+  <rect width="512" height="512" fill="#007aff"/>
+  <path d="M256 104 L88 252 L424 252 Z" fill="#ffffff"/>
+  <rect x="136" y="246" width="240" height="168" rx="14" fill="#ffffff"/>
+  <rect x="188" y="272" width="136" height="116" rx="14" fill="#007aff"/>
+  <g stroke="#ffffff" stroke-width="9" stroke-linecap="round">
+    <line x1="212" y1="302" x2="300" y2="302"/>
+    <line x1="212" y1="330" x2="300" y2="330"/>
+    <line x1="212" y1="358" x2="268" y2="358"/>
+  </g>
 </svg>

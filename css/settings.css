@@ -31,6 +31,22 @@
     gap: var(--spacing-md);
 }
 
+#page-settings .settings-item--stack {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--spacing-sm);
+}
+
+#page-settings .settings-item--stack .settings-item-left {
+    flex: none;
+    min-width: 0;
+}
+
+#page-settings .settings-item--stack .theme-selector {
+    width: 100%;
+}
+
 #page-settings .settings-item + .settings-item {
     border-top: 1px solid var(--item-border);
 }

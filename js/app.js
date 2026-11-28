@@ -290,13 +290,13 @@
 
             var checkBtn = document.createElement('button');
             checkBtn.className = 'check-state-btn' + (item.state === 'done' ? ' check' : '');
-            checkBtn.innerHTML = item.state === 'done' ? '<i class="ri-check-line"></i>' : '<i class="ri-checkbox-blank-circle-line"></i>';
+            checkBtn.innerHTML = item.state === 'done' ? '<span class="state-dot"><i class="ri-check-line"></i></span>' : '<i class="ri-checkbox-blank-circle-line"></i>';
             checkBtn.title = '通过';
             checkBtn.onclick = function() { setChecklistState(house, item.id, 'done'); };
 
             var failBtn = document.createElement('button');
             failBtn.className = 'check-state-btn' + (item.state === 'fail' ? ' fail' : '');
-            failBtn.innerHTML = item.state === 'fail' ? '<i class="ri-close-line"></i>' : '<i class="ri-checkbox-blank-circle-line"></i>';
+            failBtn.innerHTML = item.state === 'fail' ? '<span class="state-dot"><i class="ri-close-line"></i></span>' : '<i class="ri-checkbox-blank-circle-line"></i>';
             failBtn.title = '不通过';
             failBtn.onclick = function() { setChecklistState(house, item.id, 'fail'); };
 
@@ -436,7 +436,10 @@
             photos.forEach(function(p) {
                 var item = document.createElement('div');
                 item.className = 'house-photo-item';
-                item.innerHTML = '<img src="' + p.data + '" alt=""><button class="house-photo-del"><i class="ri-close-line"></i></button>';
+                var inner = p.data
+                    ? '<img src="' + p.data + '" alt="">'
+                    : '<div class="house-photo-empty">照片数据丢失</div>';
+                item.innerHTML = inner + '<button class="house-photo-del"><i class="ri-close-line"></i></button>';
                 item.querySelector('.house-photo-del').onclick = function(e) {
                     e.stopPropagation();
                     UI.confirm('删除照片', '确定删除这张照片？', function() {

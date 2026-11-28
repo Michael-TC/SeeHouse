@@ -395,6 +395,13 @@
     padding: var(--spacing-md) var(--spacing-lg);
 }
 
+#input-house-status,
+#house-notes {
+    background: var(--bg-primary);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-md) var(--spacing-lg);
+}
+
 .house-info-row {
     display: flex;
     padding: 6px 0;
@@ -596,7 +603,7 @@
 }
 
 .checklist-item-text.done {
-    color: var(--text-tertiary);
+    color: #248a3d;
 }
 
 .checklist-item-text.failed {
@@ -613,13 +620,14 @@
     width: 26px;
     height: 26px;
     border: none;
+    border-radius: 50%;
     background: none;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     padding: 0;
-    transition: color 0.15s, transform 0.1s;
+    transition: background-color 0.15s, color 0.15s, transform 0.1s;
     font-size: 21px;
     line-height: 1;
     color: var(--text-tertiary);
@@ -629,12 +637,24 @@
     transform: scale(0.9);
 }
 
-.check-state-btn.check {
-    color: var(--success-color);
+.check-state-btn.check .state-dot {
+    background: #248a3d;
 }
 
-.check-state-btn.fail {
-    color: var(--danger-color);
+.check-state-btn.fail .state-dot {
+    background: #ff3b30;
+}
+
+.state-dot {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 12px;
+    line-height: 1;
 }
 
 .checklist-toolbar {
@@ -719,7 +739,7 @@
     position: sticky;
     top: 0;
     margin: 0 calc(-1 * var(--spacing-lg));
-    background: var(--bg-page);
+    background: var(--bg-secondary);
     z-index: 5;
 }
 
@@ -775,12 +795,9 @@
     margin-bottom: var(--spacing-md);
 }
 
-.checklist-desc {
-    font-size: var(--font-xs);
-    color: var(--text-secondary);
-    margin-bottom: var(--spacing-sm);
-}
-
 .checklist-paste-section {
     margin-top: var(--spacing-sm);
+    background: var(--bg-primary);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-md) var(--spacing-lg);
 }

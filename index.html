@@ -9,7 +9,9 @@
     <meta name="apple-mobile-web-app-title" content="看房笔记">
     <meta name="theme-color" content="#007aff">
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="icons/icon-512.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="icons/icon-512.svg">
     <title>看房笔记</title>
     <script>
         if ('serviceWorker' in navigator) {
@@ -60,7 +62,6 @@
                     </div>
                     <div id="cl-tab-basic" class="checklist-tab-body">
                         <div class="checklist-header">
-                            <div class="checklist-desc">修改默认模板只影响新建房源，不影响已有房源</div>
                             <div class="checklist-paste-section">
                                 <label class="form-label">粘贴文本（每行一项）</label>
                                 <textarea id="input-paste-checklist" class="form-textarea" placeholder="采光&#10;南北通透&#10;电梯情况"></textarea>
@@ -81,7 +82,6 @@
                     </div>
                     <div id="cl-tab-detail" class="checklist-tab-body hidden">
                         <div class="checklist-header">
-                            <div class="checklist-desc">详细清单用于逐项细查，同样只影响新建房源</div>
                             <div class="checklist-paste-section">
                                 <label class="form-label">粘贴文本（每行一项）</label>
                                 <textarea id="input-paste-detail" class="form-textarea" placeholder="产权情况&#10;抵押查封&#10;物业费用"></textarea>
@@ -157,7 +157,7 @@
                 <div class="page-content settings-content">
                     <div class="settings-section">
                         <div class="settings-section-title">主题设置</div>
-                        <div class="settings-item">
+                        <div class="settings-item settings-item--stack">
                             <div class="settings-item-left">
                                 <div class="settings-item-label">主题</div>
                                 <div class="settings-item-desc">选择界面配色方案</div>

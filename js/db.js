@@ -3,7 +3,6 @@ var DB = (function() {
     var DB_VERSION = 2;
     var STORES = ['houses', 'photos', 'notes', 'settings'];
     var _db = null;
-    var urlCache = {};
 
     function open() {
         if (_db) return Promise.resolve(_db);
@@ -122,28 +121,21 @@ var DB = (function() {
         });
     }
 
-    function attachUrl(photo) {
-        if (!photo) return photo;
-        if (photo.blob) {
-            if (!urlCache[photo.id]) {
-                urlCache[photo.id] = URL.createObjectURL(photo.blob);
-            }
-            photo.data = urlCache[photo.id];
-        } else if (!photo.data) {
-            photo.data = '';
+    function ensureData(photo) {
+        if (!photo) return Promise.resolve(photo);
+        if (photo.data) return Promise.resolve(photo);
+        if (photo.blob && photo.blob.size > 0) {
+            return blobToDataUrl(photo.blob).then(function(url) {
+                photo.data = url;
+                delete photo.blob;
+                return putRaw('photos', photo).then(function() { return photo; });
+            }).catch(function() {
+                photo.data = '';
+                return photo;
+            });
         }
-        return photo;
-    }
-
-    function releaseUrl(id) {
-        if (urlCache[id]) {
-            try { URL.revokeObjectURL(urlCache[id]); } catch(e) {}
-            delete urlCache[id];
-        }
-    }
-
-    function releaseAllUrls() {
-        Object.keys(urlCache).forEach(function(id) { releaseUrl(id); });
+        photo.data = '';
+        return Promise.resolve(photo);
     }
 
     function getAllHouses() {
@@ -180,7 +172,6 @@ var DB = (function() {
     function deleteHouse(id) {
         return getPhotosByHouseRaw(id).then(function(photos) {
             return Promise.all(photos.map(function(p) {
-                releaseUrl(p.id);
                 return deleteRaw('photos', p.id);
             }));
         }).then(function() {
@@ -190,13 +181,13 @@ var DB = (function() {
 
     function getAllPhotos() {
         return getAllRaw('photos').then(function(list) {
-            return list.map(attachUrl);
+            return Promise.all(list.map(ensureData));
         });
     }
 
     function getPhotosByHouse(houseId) {
         return getPhotosByHouseRaw(houseId).then(function(list) {
-            return list.map(attachUrl);
+            return Promise.all(list.map(ensureData));
         });
     }
 
@@ -208,7 +199,7 @@ var DB = (function() {
                 req.onsuccess = function() {
                     var cur = req.result;
                     if (cur) {
-                        resolve(attachUrl(cur.value));
+                        resolve(cur.value);
                     } else {
                         resolve(null);
                     }
@@ -217,7 +208,7 @@ var DB = (function() {
                     reject(req.error || new Error('照片查询失败'));
                 };
             });
-        });
+        }).then(ensureData);
     }
 
     function addPhoto(photo) {
@@ -225,7 +216,6 @@ var DB = (function() {
     }
 
     function deletePhoto(id) {
-        releaseUrl(id);
         return deleteRaw('photos', id);
     }
 
@@ -286,10 +276,6 @@ var DB = (function() {
         });
     }
 
-    function dataUrlToBlob(dataUrl) {
-        return fetch(dataUrl).then(function(r) { return r.blob(); });
-    }
-
     function exportAll() {
         return Promise.all([
             getAllHouses(),
@@ -299,11 +285,21 @@ var DB = (function() {
         ]).then(function(res) {
             var photos = res[1] || [];
             return Promise.all(photos.map(function(p) {
+                if (p.data) {
+                    return Promise.resolve({
+                        id: p.id,
+                        houseId: p.houseId,
+                        data: p.data,
+                        width: p.width,
+                        height: p.height,
+                        createdAt: p.createdAt
+                    });
+                }
                 if (!p.blob) {
                     return Promise.resolve({
                         id: p.id,
                         houseId: p.houseId,
-                        data: p.data || '',
+                        data: '',
                         width: p.width,
                         height: p.height,
                         createdAt: p.createdAt
@@ -332,13 +328,22 @@ var DB = (function() {
     }
 
     function normalizePhoto(p) {
-        if (p.blob) return Promise.resolve(p);
         if (p.data) {
-            return dataUrlToBlob(p.data).then(function(blob) {
+            return Promise.resolve({
+                id: p.id,
+                houseId: p.houseId,
+                data: p.data,
+                width: p.width,
+                height: p.height,
+                createdAt: p.createdAt
+            });
+        }
+        if (p.blob) {
+            return blobToDataUrl(p.blob).then(function(url) {
                 return {
                     id: p.id,
                     houseId: p.houseId,
-                    blob: blob,
+                    data: url,
                     width: p.width,
                     height: p.height,
                     createdAt: p.createdAt
@@ -349,7 +354,6 @@ var DB = (function() {
     }
 
     function clearAll() {
-        releaseAllUrls();
         return Promise.all(STORES.map(clearRaw));
     }
 
