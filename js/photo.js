@@ -3,30 +3,37 @@ var PhotoUtil = (function() {
         maxSize = maxSize || 1600;
         quality = quality || 0.8;
         return new Promise(function(resolve, reject) {
-            var reader = new FileReader();
-            reader.onload = function(e) {
-                var img = new Image();
-                img.onload = function() {
-                    var w = img.width, h = img.height;
-                    if (w <= maxSize && h <= maxSize) {
-                        resolve({ dataUrl: e.target.result, width: w, height: h });
+            var url = URL.createObjectURL(file);
+            var img = new Image();
+            img.onload = function() {
+                var w = img.width, h = img.height;
+                if (w <= maxSize && h <= maxSize) {
+                    URL.revokeObjectURL(url);
+                    resolve({ blob: file, width: w, height: h });
+                    return;
+                }
+                var ratio = Math.min(maxSize / w, maxSize / h);
+                var nw = Math.round(w * ratio);
+                var nh = Math.round(h * ratio);
+                var canvas = document.createElement('canvas');
+                canvas.width = nw;
+                canvas.height = nh;
+                var ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, nw, nh);
+                canvas.toBlob(function(blob) {
+                    URL.revokeObjectURL(url);
+                    if (!blob) {
+                        reject(new Error('图片压缩失败'));
                         return;
                     }
-                    var ratio = Math.min(maxSize / w, maxSize / h);
-                    var nw = Math.round(w * ratio);
-                    var nh = Math.round(h * ratio);
-                    var canvas = document.createElement('canvas');
-                    canvas.width = nw;
-                    canvas.height = nh;
-                    var ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, nw, nh);
-                    resolve({ dataUrl: canvas.toDataURL('image/jpeg', quality), width: nw, height: nh });
-                };
-                img.onerror = function() { reject(new Error('图片加载失败')); };
-                img.src = e.target.result;
+                    resolve({ blob: blob, width: nw, height: nh });
+                }, 'image/jpeg', quality);
             };
-            reader.onerror = function() { reject(new Error('文件读取失败')); };
-            reader.readAsDataURL(file);
+            img.onerror = function() {
+                URL.revokeObjectURL(url);
+                reject(new Error('图片加载失败'));
+            };
+            img.src = url;
         });
     }
 
@@ -39,7 +46,7 @@ var PhotoUtil = (function() {
             return compress(file).then(function(r) {
                 return {
                     id: uid(),
-                    data: r.dataUrl,
+                    blob: r.blob,
                     width: r.width,
                     height: r.height,
                     createdAt: Date.now()

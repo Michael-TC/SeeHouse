@@ -43,6 +43,14 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+#page-settings .settings-item > .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    align-self: center;
 }
 
 #page-settings .settings-item-label {

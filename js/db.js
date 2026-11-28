@@ -1,147 +1,386 @@
 var DB = (function() {
-    var HOUSES_KEY = 'sh_houses';
-    var PHOTOS_KEY = 'sh_photos';
-    var SETTINGS_KEY = 'sh_settings';
-    var NOTES_KEY = 'sh_notes';
-
-    function read(key) {
-        try {
-            var raw = localStorage.getItem(key);
-            return raw ? JSON.parse(raw) : null;
-        } catch(e) { return null; }
-    }
-    function write(key, val) {
-        try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {}
-    }
+    var DB_NAME = 'seehouse';
+    var DB_VERSION = 1;
+    var STORES = ['houses', 'photos', 'notes', 'settings'];
+    var _db = null;
+    var urlCache = {};
 
     function open() {
-        return Promise.resolve();
-    }
-
-    function getAllHouses() {
-        var list = read(HOUSES_KEY) || [];
-        return Promise.resolve(list);
-    }
-
-    function getHouse(id) {
-        var list = read(HOUSES_KEY) || [];
-        var h = null;
-        for (var i = 0; i < list.length; i++) {
-            if (list[i].id === id) { h = list[i]; break; }
-        }
-        return Promise.resolve(h);
-    }
-
-    function addHouse(house) {
-        var list = read(HOUSES_KEY) || [];
-        list.push(house);
-        write(HOUSES_KEY, list);
-        return Promise.resolve(house);
-    }
-
-    function putHouse(house) {
-        var list = read(HOUSES_KEY) || [];
-        var found = false;
-        for (var i = 0; i < list.length; i++) {
-            if (list[i].id === house.id) { list[i] = house; found = true; break; }
-        }
-        if (!found) list.push(house);
-        write(HOUSES_KEY, list);
-        return Promise.resolve(house);
-    }
-
-    function deleteHouse(id) {
-        var list = read(HOUSES_KEY) || [];
-        list = list.filter(function(h) { return h.id !== id; });
-        write(HOUSES_KEY, list);
-        var photos = read(PHOTOS_KEY) || [];
-        photos = photos.filter(function(p) { return p.houseId !== id; });
-        write(PHOTOS_KEY, photos);
-        return Promise.resolve();
-    }
-
-    function getAllPhotos() {
-        return Promise.resolve(read(PHOTOS_KEY) || []);
-    }
-
-    function getPhotosByHouse(houseId) {
-        var photos = read(PHOTOS_KEY) || [];
-        return Promise.resolve(photos.filter(function(p) { return p.houseId === houseId; }));
-    }
-
-    function addPhoto(photo) {
-        var list = read(PHOTOS_KEY) || [];
-        list.push(photo);
-        write(PHOTOS_KEY, list);
-        return Promise.resolve(photo);
-    }
-
-    function deletePhoto(id) {
-        var photos = read(PHOTOS_KEY) || [];
-        photos = photos.filter(function(p) { return p.id !== id; });
-        write(PHOTOS_KEY, photos);
-        return Promise.resolve();
-    }
-
-    function getSetting(key) {
-        var s = read(SETTINGS_KEY) || {};
-        return Promise.resolve(s[key] !== undefined ? s[key] : null);
-    }
-
-    function setSetting(key, value) {
-        var s = read(SETTINGS_KEY) || {};
-        s[key] = value;
-        write(SETTINGS_KEY, s);
-        return Promise.resolve();
-    }
-
-    function getAllNotes() {
-        return Promise.resolve(read(NOTES_KEY) || []);
-    }
-
-    function getNote(id) {
-        var list = read(NOTES_KEY) || [];
-        var n = null;
-        for (var i = 0; i < list.length; i++) {
-            if (list[i].id === id) { n = list[i]; break; }
-        }
-        return Promise.resolve(n);
-    }
-
-    function putNote(note) {
-        var list = read(NOTES_KEY) || [];
-        var found = false;
-        for (var i = 0; i < list.length; i++) {
-            if (list[i].id === note.id) { list[i] = note; found = true; break; }
-        }
-        if (!found) list.push(note);
-        write(NOTES_KEY, list);
-        return Promise.resolve(note);
-    }
-
-    function deleteNote(id) {
-        var list = read(NOTES_KEY) || [];
-        list = list.filter(function(n) { return n.id !== id; });
-        write(NOTES_KEY, list);
-        return Promise.resolve();
-    }
-
-    function exportAll() {
-        return Promise.resolve({
-            houses: read(HOUSES_KEY) || [],
-            photos: read(PHOTOS_KEY) || [],
-            settings: read(SETTINGS_KEY) || {},
-            notes: read(NOTES_KEY) || [],
-            exportedAt: Date.now()
+        if (_db) return Promise.resolve(_db);
+        return new Promise(function(resolve, reject) {
+            if (!window.indexedDB) {
+                reject(new Error('当前浏览器不支持 IndexedDB'));
+                return;
+            }
+            var req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = function() {
+                var db = req.result;
+                if (!db.objectStoreNames.contains('houses')) {
+                    db.createObjectStore('houses', { keyPath: 'id' });
+                }
+                if (!db.objectStoreNames.contains('photos')) {
+                    var photoStore = db.createObjectStore('photos', { keyPath: 'id' });
+                    photoStore.createIndex('houseId', 'houseId', { unique: false });
+                }
+                if (!db.objectStoreNames.contains('notes')) {
+                    db.createObjectStore('notes', { keyPath: 'id' });
+                }
+                if (!db.objectStoreNames.contains('settings')) {
+                    db.createObjectStore('settings');
+                }
+            };
+            req.onsuccess = function() {
+                _db = req.result;
+                resolve(_db);
+            };
+            req.onerror = function() {
+                reject(req.error || new Error('数据库打开失败'));
+            };
+            req.onblocked = function() {
+                reject(new Error('数据库被其他标签页占用，请关闭后重试'));
+            };
         });
     }
 
+    function run(storeName, mode, fn) {
+        return open().then(function(db) {
+            return new Promise(function(resolve, reject) {
+                var t, req;
+                try {
+                    t = db.transaction(storeName, mode);
+                    req = fn(t.objectStore(storeName));
+                } catch(e) {
+                    reject(e);
+                    return;
+                }
+                t.oncomplete = function() {
+                    resolve(req ? req.result : undefined);
+                };
+                t.onerror = function() {
+                    reject(t.error || new Error('数据库操作失败'));
+                };
+                t.onabort = function() {
+                    reject(t.error || new Error('数据库事务中止'));
+                };
+                if (req) {
+                    req.onerror = function() {
+                        reject(req.error || new Error('数据库请求失败'));
+                    };
+                }
+            });
+        });
+    }
+
+    function getAllRaw(storeName) {
+        return run(storeName, 'readonly', function(s) {
+            return s.getAll();
+        }).then(function(list) {
+            return list || [];
+        });
+    }
+
+    function getRaw(storeName, key) {
+        return run(storeName, 'readonly', function(s) {
+            return s.get(key);
+        });
+    }
+
+    function putRaw(storeName, value, key) {
+        return run(storeName, 'readwrite', function(s) {
+            return key === undefined ? s.put(value) : s.put(value, key);
+        });
+    }
+
+    function deleteRaw(storeName, key) {
+        return run(storeName, 'readwrite', function(s) {
+            return s['delete'](key);
+        });
+    }
+
+    function clearRaw(storeName) {
+        return run(storeName, 'readwrite', function(s) {
+            return s.clear();
+        });
+    }
+
+    function attachUrl(photo) {
+        if (!photo) return photo;
+        if (photo.blob) {
+            if (!urlCache[photo.id]) {
+                urlCache[photo.id] = URL.createObjectURL(photo.blob);
+            }
+            photo.data = urlCache[photo.id];
+        } else if (!photo.data) {
+            photo.data = '';
+        }
+        return photo;
+    }
+
+    function releaseUrl(id) {
+        if (urlCache[id]) {
+            try { URL.revokeObjectURL(urlCache[id]); } catch(e) {}
+            delete urlCache[id];
+        }
+    }
+
+    function releaseAllUrls() {
+        Object.keys(urlCache).forEach(function(id) { releaseUrl(id); });
+    }
+
+    function getAllHouses() {
+        return getAllRaw('houses');
+    }
+
+    function getHouse(id) {
+        return getRaw('houses', id).then(function(h) { return h || null; });
+    }
+
+    function addHouse(house) {
+        return putRaw('houses', house).then(function() { return house; });
+    }
+
+    function putHouse(house) {
+        return putRaw('houses', house).then(function() { return house; });
+    }
+
+    function getPhotosByHouseRaw(houseId) {
+        return open().then(function(db) {
+            return new Promise(function(resolve, reject) {
+                var t = db.transaction('photos', 'readonly');
+                var req = t.objectStore('photos').index('houseId').getAll(houseId);
+                req.onsuccess = function() {
+                    resolve(req.result || []);
+                };
+                req.onerror = function() {
+                    reject(req.error || new Error('照片查询失败'));
+                };
+            });
+        });
+    }
+
+    function deleteHouse(id) {
+        return getPhotosByHouseRaw(id).then(function(photos) {
+            return Promise.all(photos.map(function(p) {
+                releaseUrl(p.id);
+                return deleteRaw('photos', p.id);
+            }));
+        }).then(function() {
+            return deleteRaw('houses', id);
+        });
+    }
+
+    function getAllPhotos() {
+        return getAllRaw('photos').then(function(list) {
+            return list.map(attachUrl);
+        });
+    }
+
+    function getPhotosByHouse(houseId) {
+        return getPhotosByHouseRaw(houseId).then(function(list) {
+            return list.map(attachUrl);
+        });
+    }
+
+    function getFirstPhotoByHouse(houseId) {
+        return open().then(function(db) {
+            return new Promise(function(resolve, reject) {
+                var t = db.transaction('photos', 'readonly');
+                var req = t.objectStore('photos').index('houseId').openCursor(IDBKeyRange.only(houseId));
+                req.onsuccess = function() {
+                    var cur = req.result;
+                    if (cur) {
+                        resolve(attachUrl(cur.value));
+                    } else {
+                        resolve(null);
+                    }
+                };
+                req.onerror = function() {
+                    reject(req.error || new Error('照片查询失败'));
+                };
+            });
+        });
+    }
+
+    function addPhoto(photo) {
+        return putRaw('photos', photo).then(function() { return photo; });
+    }
+
+    function deletePhoto(id) {
+        releaseUrl(id);
+        return deleteRaw('photos', id);
+    }
+
+    function getSetting(key) {
+        return getRaw('settings', key).then(function(v) {
+            return v === undefined ? null : v;
+        });
+    }
+
+    function setSetting(key, value) {
+        return putRaw('settings', value, key);
+    }
+
+    function getAllSettings() {
+        return open().then(function(db) {
+            return new Promise(function(resolve, reject) {
+                var result = {};
+                var t = db.transaction('settings', 'readonly');
+                var req = t.objectStore('settings').openCursor();
+                req.onsuccess = function() {
+                    var cur = req.result;
+                    if (cur) {
+                        result[cur.key] = cur.value;
+                        cur['continue']();
+                    } else {
+                        resolve(result);
+                    }
+                };
+                req.onerror = function() {
+                    reject(req.error || new Error('设置读取失败'));
+                };
+            });
+        });
+    }
+
+    function getAllNotes() {
+        return getAllRaw('notes');
+    }
+
+    function getNote(id) {
+        return getRaw('notes', id).then(function(n) { return n || null; });
+    }
+
+    function putNote(note) {
+        return putRaw('notes', note).then(function() { return note; });
+    }
+
+    function deleteNote(id) {
+        return deleteRaw('notes', id);
+    }
+
+    function blobToDataUrl(blob) {
+        return new Promise(function(resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function() { resolve(reader.result); };
+            reader.onerror = function() { reject(reader.error || new Error('照片读取失败')); };
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    function dataUrlToBlob(dataUrl) {
+        return fetch(dataUrl).then(function(r) { return r.blob(); });
+    }
+
+    function exportAll() {
+        return Promise.all([
+            getAllHouses(),
+            getAllRaw('photos'),
+            getAllNotes(),
+            getAllSettings()
+        ]).then(function(res) {
+            var photos = res[1] || [];
+            return Promise.all(photos.map(function(p) {
+                if (!p.blob) {
+                    return Promise.resolve({
+                        id: p.id,
+                        houseId: p.houseId,
+                        data: p.data || '',
+                        width: p.width,
+                        height: p.height,
+                        createdAt: p.createdAt
+                    });
+                }
+                return blobToDataUrl(p.blob).then(function(url) {
+                    return {
+                        id: p.id,
+                        houseId: p.houseId,
+                        data: url,
+                        width: p.width,
+                        height: p.height,
+                        createdAt: p.createdAt
+                    };
+                });
+            })).then(function(list) {
+                return {
+                    houses: res[0],
+                    photos: list,
+                    notes: res[2],
+                    settings: res[3],
+                    exportedAt: Date.now()
+                };
+            });
+        });
+    }
+
+    function normalizePhoto(p) {
+        if (p.blob) return Promise.resolve(p);
+        if (p.data) {
+            return dataUrlToBlob(p.data).then(function(blob) {
+                return {
+                    id: p.id,
+                    houseId: p.houseId,
+                    blob: blob,
+                    width: p.width,
+                    height: p.height,
+                    createdAt: p.createdAt
+                };
+            });
+        }
+        return Promise.reject(new Error('照片数据缺失: ' + (p.id || '未知')));
+    }
+
+    function clearAll() {
+        releaseAllUrls();
+        return Promise.all(STORES.map(clearRaw));
+    }
+
+    var LEGACY_KEYS = ['sh_houses', 'sh_photos', 'sh_settings', 'sh_notes'];
+
+    function getLegacyInfo() {
+        var keys = [];
+        var total = 0;
+        try {
+            LEGACY_KEYS.forEach(function(k) {
+                var raw = localStorage.getItem(k);
+                if (raw !== null) {
+                    keys.push(k);
+                    total += raw.length;
+                }
+            });
+        } catch(e) {}
+        return { keys: keys, bytes: total };
+    }
+
+    function clearLegacy() {
+        var removed = [];
+        try {
+            LEGACY_KEYS.forEach(function(k) {
+                if (localStorage.getItem(k) !== null) {
+                    localStorage.removeItem(k);
+                    removed.push(k);
+                }
+            });
+        } catch(e) {}
+        return Promise.resolve(removed);
+    }
+
     function importAll(data) {
-        write(HOUSES_KEY, data.houses || []);
-        write(PHOTOS_KEY, data.photos || []);
-        write(SETTINGS_KEY, data.settings || {});
-        write(NOTES_KEY, data.notes || []);
-        return Promise.resolve();
+        var photos = data.photos || [];
+        return Promise.all(photos.map(normalizePhoto)).then(function(normalized) {
+            return clearAll().then(function() {
+                var jobs = [];
+                (data.houses || []).forEach(function(h) { jobs.push(putRaw('houses', h)); });
+                (data.notes || []).forEach(function(n) { jobs.push(putRaw('notes', n)); });
+                var settings = data.settings || {};
+                Object.keys(settings).forEach(function(k) {
+                    jobs.push(putRaw('settings', settings[k], k));
+                });
+                normalized.forEach(function(np) {
+                    jobs.push(putRaw('photos', np));
+                });
+                return Promise.all(jobs);
+            });
+        });
     }
 
     return {
@@ -153,6 +392,7 @@ var DB = (function() {
         deleteHouse: deleteHouse,
         addPhoto: addPhoto,
         getPhotosByHouse: getPhotosByHouse,
+        getFirstPhotoByHouse: getFirstPhotoByHouse,
         deletePhoto: deletePhoto,
         getAllPhotos: getAllPhotos,
         getSetting: getSetting,
@@ -162,6 +402,9 @@ var DB = (function() {
         putNote: putNote,
         deleteNote: deleteNote,
         exportAll: exportAll,
-        importAll: importAll
+        importAll: importAll,
+        clearAll: clearAll,
+        getLegacyInfo: getLegacyInfo,
+        clearLegacy: clearLegacy
     };
 })();

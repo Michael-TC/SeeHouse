@@ -53,24 +53,51 @@
                 <div class="page-header">
                     <span class="page-title">清单模板</span>
                 </div>
-                <div class="page-content">
-                    <div class="checklist-header">
-                        <div class="checklist-desc">修改默认模板只影响新建房源，不影响已有房源</div>
-                        <div class="checklist-paste-section">
-                            <label class="form-label">粘贴文本（每行一项）</label>
-                            <textarea id="input-paste-checklist" class="form-textarea" placeholder="采光&#10;南北通透&#10;电梯情况"></textarea>
-                            <button id="btn-checklist-paste" class="btn btn-primary" style="margin-top:8px"><i class="ri-file-list-3-line"></i> 生成为清单项</button>
+                <div class="page-content checklist-page-content">
+                    <div class="sub-tabs">
+                        <button class="sub-tab active" data-cl-tab="basic">基本清单</button>
+                        <button class="sub-tab" data-cl-tab="detail">详细清单</button>
+                    </div>
+                    <div id="cl-tab-basic" class="checklist-tab-body">
+                        <div class="checklist-header">
+                            <div class="checklist-desc">修改默认模板只影响新建房源，不影响已有房源</div>
+                            <div class="checklist-paste-section">
+                                <label class="form-label">粘贴文本（每行一项）</label>
+                                <textarea id="input-paste-checklist" class="form-textarea" placeholder="采光&#10;南北通透&#10;电梯情况"></textarea>
+                                <button id="btn-checklist-paste" class="btn btn-primary" style="margin-top:8px"><i class="ri-file-list-3-line"></i> 生成为清单项</button>
+                            </div>
+                        </div>
+                        <div class="checklist-card">
+                            <div class="checklist-toolbar" id="default-checklist-toolbar">
+                                <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
+                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                            </div>
+                            <div id="default-checklist" class="checklist-items"></div>
+                            <div class="checklist-add-row">
+                                <input type="text" id="input-checklist-add" class="form-input" placeholder="添加一项">
+                                <button id="btn-checklist-add" class="btn btn-primary btn-sm"><i class="ri-add-line"></i> 添加</button>
+                            </div>
                         </div>
                     </div>
-                    <div class="checklist-card">
-                        <div class="checklist-toolbar" id="default-checklist-toolbar">
-                            <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
-                            <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                    <div id="cl-tab-detail" class="checklist-tab-body hidden">
+                        <div class="checklist-header">
+                            <div class="checklist-desc">详细清单用于逐项细查，同样只影响新建房源</div>
+                            <div class="checklist-paste-section">
+                                <label class="form-label">粘贴文本（每行一项）</label>
+                                <textarea id="input-paste-detail" class="form-textarea" placeholder="产权情况&#10;抵押查封&#10;物业费用"></textarea>
+                                <button id="btn-checklist-detail-paste" class="btn btn-primary" style="margin-top:8px"><i class="ri-file-list-3-line"></i> 生成为清单项</button>
+                            </div>
                         </div>
-                        <div id="default-checklist" class="checklist-items"></div>
-                        <div class="checklist-add-row">
-                            <input type="text" id="input-checklist-add" class="form-input" placeholder="添加一项">
-                            <button id="btn-checklist-add" class="btn btn-primary btn-sm"><i class="ri-add-line"></i> 添加</button>
+                        <div class="checklist-card">
+                            <div class="checklist-toolbar" id="detail-checklist-toolbar">
+                                <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
+                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                            </div>
+                            <div id="detail-checklist" class="checklist-items"></div>
+                            <div class="checklist-add-row">
+                                <input type="text" id="input-detail-add" class="form-input" placeholder="添加一项">
+                                <button id="btn-checklist-detail-add" class="btn btn-primary btn-sm"><i class="ri-add-line"></i> 添加</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -96,15 +123,30 @@
                         <button id="btn-note-save" class="icon-btn" title="保存"><i class="ri-save-line"></i></button>
                     </div>
                 </header>
-                <div class="page-content">
-                    <div class="form-group">
+                <div class="page-content note-edit-content">
+                    <div class="form-group note-edit-title-group">
                         <label class="form-label">标题</label>
                         <input type="text" id="input-note-title" class="form-input" placeholder="记事标题">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group note-edit-body-group">
                         <label class="form-label">内容</label>
-                        <textarea id="input-note-content" class="form-textarea" placeholder="记录内容..." style="min-height:300px"></textarea>
+                        <textarea id="input-note-content" class="form-textarea" placeholder="记录内容..."></textarea>
                     </div>
+                </div>
+            </div>
+
+            <div id="page-note-detail" class="page">
+                <header class="page-header">
+                    <button id="btn-note-detail-back" class="icon-btn back-btn" title="返回"><i class="ri-arrow-left-s-line"></i></button>
+                    <h1 class="header-title" id="note-detail-title">记事详情</h1>
+                    <div class="header-actions">
+                        <button id="btn-note-detail-edit" class="icon-btn" title="编辑"><i class="ri-edit-line"></i></button>
+                    </div>
+                </header>
+                <div class="page-content note-detail-content">
+                    <div id="note-detail-heading" class="note-detail-heading"></div>
+                    <div id="note-detail-time" class="note-detail-time"></div>
+                    <div id="note-detail-body" class="note-detail-body"></div>
                 </div>
             </div>
 
@@ -137,14 +179,14 @@
                         <div class="settings-item">
                             <div class="settings-item-left">
                                 <div class="settings-item-label">导出数据</div>
-                                <div class="settings-item-desc">将所有房源数据导出为JSON</div>
+                                <div class="settings-item-desc">将房源、照片、笔记与设置导出为JSON备份</div>
                             </div>
                             <button id="btn-data-export" class="btn btn-secondary">导出</button>
                         </div>
                         <div class="settings-item">
                             <div class="settings-item-left">
                                 <div class="settings-item-label">导入数据</div>
-                                <div class="settings-item-desc">从JSON文件导入房源数据</div>
+                                <div class="settings-item-desc">从JSON备份恢复，将覆盖现有全部数据</div>
                             </div>
                             <button id="btn-data-import" class="btn btn-secondary">导入</button>
                             <input type="file" id="input-data-import" accept=".json" style="display:none;">
@@ -152,9 +194,23 @@
                         <div class="settings-item">
                             <div class="settings-item-left">
                                 <div class="settings-item-label">清除缓存</div>
-                                <div class="settings-item-desc">清除PWA离线缓存</div>
+                                <div class="settings-item-desc">清除离线缓存并强制更新到最新版本，不影响数据</div>
                             </div>
                             <button id="btn-cache-clear" class="btn btn-secondary">清除</button>
+                        </div>
+                        <div class="settings-item">
+                            <div class="settings-item-left">
+                                <div class="settings-item-label">清除旧版数据</div>
+                                <div class="settings-item-desc" id="legacy-data-desc">清理升级前遗留的 localStorage 数据</div>
+                            </div>
+                            <button id="btn-legacy-clear" class="btn btn-secondary">清理</button>
+                        </div>
+                        <div class="settings-item">
+                            <div class="settings-item-left">
+                                <div class="settings-item-label">清除所有数据</div>
+                                <div class="settings-item-desc">删除全部房源、照片、笔记与设置，不可恢复</div>
+                            </div>
+                            <button id="btn-data-clear" class="btn btn-danger">删除</button>
                         </div>
                     </div>
                     <div class="settings-section">
@@ -180,20 +236,16 @@
                 </header>
                 <div class="page-content house-detail-content">
                     <div class="house-section">
-                        <div class="house-section-title">基本信息</div>
+                        <div class="house-section-title house-section-title--action">
+                            <span>基本信息</span>
+                            <button id="btn-basic-edit" class="section-edit-btn" type="button"><i class="ri-edit-line"></i> 编辑</button>
+                        </div>
                         <div id="house-basic-info" class="house-basic-info"></div>
                     </div>
 
                     <div class="house-section">
-                        <div class="house-section-title">位置</div>
-                        <div class="house-location-row">
-                            <button id="btn-house-geo" class="btn btn-primary btn-sm"><i class="ri-map-pin-line"></i> 获取位置</button>
-                            <span id="house-geo-text" class="house-geo-text">未获取</span>
-                        </div>
-                        <div class="house-location-row" style="margin-top:8px">
-                            <button id="btn-house-checkin" class="btn btn-secondary btn-sm"><i class="ri-map-pin-range-line"></i> 看房打卡</button>
-                            <span id="house-checkin-text" class="house-geo-text">未打卡</span>
-                        </div>
+                        <div class="house-section-title">状态</div>
+                        <input type="text" id="input-house-status" class="form-input" placeholder="如：待看房 / 已看房 / 已定">
                     </div>
 
                     <div class="house-section">
@@ -216,7 +268,16 @@
                     <div class="house-section">
                         <div class="house-section-title">看房清单</div>
                         <div class="checklist-card">
-                            <div id="house-checklist" class="checklist-items"></div>
+                            <div class="sub-tabs sub-tabs--inline">
+                                <button class="sub-tab active" data-hcl-tab="basic">基本清单</button>
+                                <button class="sub-tab" data-hcl-tab="detail">详细清单</button>
+                            </div>
+                            <div id="house-cl-tab-basic" class="checklist-tab-body checklist-tab-body--inline">
+                                <div id="house-checklist" class="checklist-items"></div>
+                            </div>
+                            <div id="house-cl-tab-detail" class="checklist-tab-body checklist-tab-body--inline hidden">
+                                <div id="house-checklist-detail" class="checklist-items"></div>
+                            </div>
                         </div>
                     </div>
 
