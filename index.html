@@ -40,6 +40,14 @@
                 <div class="page-header">
                     <span class="page-title">房源</span>
                     <div class="header-actions">
+                        <div class="sort-dropdown">
+                            <button id="btn-house-sort" class="icon-btn" title="排序"><i class="ri-sort-desc"></i></button>
+                            <div id="house-sort-menu" class="sort-menu hidden">
+                                <button class="sort-option active" data-sort="created">按创建时间倒序</button>
+                                <button class="sort-option" data-sort="updated">按修改时间倒序</button>
+                                <button class="sort-option" data-sort="rating">按评分倒序</button>
+                            </div>
+                        </div>
                         <button id="btn-house-new" class="icon-btn" title="新建房源"><i class="ri-add-line"></i></button>
                     </div>
                 </div>
@@ -51,6 +59,32 @@
                 </div>
             </div>
 
+            <div id="page-ratings" class="page page-tab">
+                <div class="page-header">
+                    <span class="page-title">评分项</span>
+                </div>
+                <div class="page-content checklist-page-content">
+                    <div class="checklist-header">
+                        <div class="checklist-paste-section">
+                            <label class="form-label">粘贴文本（每行一项）</label>
+                            <textarea id="input-paste-rating" class="form-textarea" placeholder="采光&#10;噪音&#10;通勤"></textarea>
+                            <button id="btn-rating-paste" class="btn btn-primary" style="margin-top:8px"><i class="ri-file-list-3-line"></i> 生成为评分项</button>
+                        </div>
+                    </div>
+                    <div class="checklist-card">
+                        <div class="checklist-toolbar" id="default-ratings-toolbar">
+                            <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
+                            <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                        </div>
+                        <div id="default-ratings" class="checklist-items"></div>
+                        <div class="checklist-add-row">
+                            <input type="text" id="input-rating-add" class="form-input" placeholder="添加一项">
+                            <button id="btn-rating-item-add" class="btn btn-primary btn-sm"><i class="ri-add-line"></i> 添加</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div id="page-checklist" class="page page-tab">
                 <div class="page-header">
                     <span class="page-title">清单模板</span>
@@ -59,6 +93,8 @@
                     <div class="sub-tabs">
                         <button class="sub-tab active" data-cl-tab="basic">基本清单</button>
                         <button class="sub-tab" data-cl-tab="detail">详细清单</button>
+                        <button class="sub-tab" data-cl-tab="backup1">备用清单1</button>
+                        <button class="sub-tab" data-cl-tab="backup2">备用清单2</button>
                     </div>
                     <div id="cl-tab-basic" class="checklist-tab-body">
                         <div class="checklist-header">
@@ -97,6 +133,46 @@
                             <div class="checklist-add-row">
                                 <input type="text" id="input-detail-add" class="form-input" placeholder="添加一项">
                                 <button id="btn-checklist-detail-add" class="btn btn-primary btn-sm"><i class="ri-add-line"></i> 添加</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="cl-tab-backup1" class="checklist-tab-body hidden">
+                        <div class="checklist-header">
+                            <div class="checklist-paste-section">
+                                <label class="form-label">粘贴文本（每行一项）</label>
+                                <textarea id="input-paste-backup1" class="form-textarea" placeholder="备用清单1项1&#10;备用清单1项2"></textarea>
+                                <button id="btn-checklist-backup1-paste" class="btn btn-primary" style="margin-top:8px"><i class="ri-file-list-3-line"></i> 生成为清单项</button>
+                            </div>
+                        </div>
+                        <div class="checklist-card">
+                            <div class="checklist-toolbar" id="backup1-checklist-toolbar">
+                                <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
+                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                            </div>
+                            <div id="backup1-checklist" class="checklist-items"></div>
+                            <div class="checklist-add-row">
+                                <input type="text" id="input-backup1-add" class="form-input" placeholder="添加一项">
+                                <button id="btn-checklist-backup1-add" class="btn btn-primary btn-sm"><i class="ri-add-line"></i> 添加</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="cl-tab-backup2" class="checklist-tab-body hidden">
+                        <div class="checklist-header">
+                            <div class="checklist-paste-section">
+                                <label class="form-label">粘贴文本（每行一项）</label>
+                                <textarea id="input-paste-backup2" class="form-textarea" placeholder="备用清单2项1&#10;备用清单2项2"></textarea>
+                                <button id="btn-checklist-backup2-paste" class="btn btn-primary" style="margin-top:8px"><i class="ri-file-list-3-line"></i> 生成为清单项</button>
+                            </div>
+                        </div>
+                        <div class="checklist-card">
+                            <div class="checklist-toolbar" id="backup2-checklist-toolbar">
+                                <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
+                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                            </div>
+                            <div id="backup2-checklist" class="checklist-items"></div>
+                            <div class="checklist-add-row">
+                                <input type="text" id="input-backup2-add" class="form-input" placeholder="添加一项">
+                                <button id="btn-checklist-backup2-add" class="btn btn-primary btn-sm"><i class="ri-add-line"></i> 添加</button>
                             </div>
                         </div>
                     </div>
@@ -153,6 +229,9 @@
             <div id="page-settings" class="page page-tab">
                 <div class="page-header">
                     <span class="page-title">设置</span>
+                    <div class="header-actions">
+                        <button id="btn-page-refresh" class="icon-btn" title="刷新页面"><i class="ri-refresh-line"></i></button>
+                    </div>
                 </div>
                 <div class="page-content settings-content">
                     <div class="settings-section">
@@ -265,9 +344,11 @@
                     </div>
 
                     <div class="house-section">
-                        <div class="house-section-title">评分</div>
+                        <div class="house-section-title">
+                            <span>评分</span>
+                            <span id="house-rating-total" class="house-rating-total">总评分 0</span>
+                        </div>
                         <div id="house-ratings" class="house-ratings"></div>
-                        <button id="btn-rating-add" class="btn btn-secondary btn-sm" style="margin-top:8px"><i class="ri-add-line"></i> 添加评分项</button>
                     </div>
 
                     <div class="house-section">
@@ -276,12 +357,24 @@
                             <div class="sub-tabs sub-tabs--inline">
                                 <button class="sub-tab active" data-hcl-tab="basic">基本清单</button>
                                 <button class="sub-tab" data-hcl-tab="detail">详细清单</button>
+                                <button class="sub-tab" data-hcl-tab="backup1">备用清单1</button>
+                                <button class="sub-tab" data-hcl-tab="backup2">备用清单2</button>
                             </div>
                             <div id="house-cl-tab-basic" class="checklist-tab-body checklist-tab-body--inline">
+                                <div id="house-cl-stats-basic" class="checklist-stats"></div>
                                 <div id="house-checklist" class="checklist-items"></div>
                             </div>
                             <div id="house-cl-tab-detail" class="checklist-tab-body checklist-tab-body--inline hidden">
+                                <div id="house-cl-stats-detail" class="checklist-stats"></div>
                                 <div id="house-checklist-detail" class="checklist-items"></div>
+                            </div>
+                            <div id="house-cl-tab-backup1" class="checklist-tab-body checklist-tab-body--inline hidden">
+                                <div id="house-cl-stats-backup1" class="checklist-stats"></div>
+                                <div id="house-checklist-backup1" class="checklist-items"></div>
+                            </div>
+                            <div id="house-cl-tab-backup2" class="checklist-tab-body checklist-tab-body--inline hidden">
+                                <div id="house-cl-stats-backup2" class="checklist-stats"></div>
+                                <div id="house-checklist-backup2" class="checklist-items"></div>
                             </div>
                         </div>
                     </div>
@@ -331,6 +424,7 @@
 
         <div class="bottom-nav" id="bottom-nav">
             <button class="nav-item active" data-page="home"><span class="nav-icon"><i class="ri-home-5-line"></i></span><span class="nav-label">房源</span></button>
+            <button class="nav-item" data-page="ratings"><span class="nav-icon"><i class="ri-star-line"></i></span><span class="nav-label">评分</span></button>
             <button class="nav-item" data-page="checklist"><span class="nav-icon"><i class="ri-checkbox-multiple-line"></i></span><span class="nav-label">清单</span></button>
             <button class="nav-item" data-page="notes"><span class="nav-icon"><i class="ri-sticky-note-line"></i></span><span class="nav-label">记事本</span></button>
             <button class="nav-item" data-page="settings"><span class="nav-icon"><i class="ri-settings-3-line"></i></span><span class="nav-label">设置</span></button>

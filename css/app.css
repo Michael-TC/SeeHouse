@@ -1,5 +1,48 @@
-﻿.form-group {
+﻿﻿.form-group {
     margin-bottom: var(--spacing-lg);
+}
+
+.sort-dropdown {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.sort-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 148px;
+    padding: 4px;
+    background: var(--bg-primary);
+    border: 1px solid var(--item-border);
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sort-option {
+    padding: 8px 12px;
+    border: none;
+    background: none;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-xs);
+    color: var(--text-secondary);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.sort-option:hover {
+    background: var(--bg-secondary);
+}
+
+.sort-option.active {
+    color: var(--accent-color);
+    font-weight: 600;
 }
 
 #page-home .page-content {
@@ -169,10 +212,25 @@
 }
 
 .house-card-status {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px var(--spacing-sm);
+    font-size: var(--font-xs);
+}
+
+.house-card-rating {
     display: flex;
     align-items: baseline;
-    gap: 4px;
-    font-size: var(--font-xs);
+    gap: 2px;
+    min-width: 0;
+}
+
+.house-card-status-field {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    grid-column: span 2;
+    min-width: 0;
 }
 
 .house-card-status-label {
@@ -191,6 +249,17 @@
 .house-card-status-value.is-empty {
     color: var(--text-tertiary);
     opacity: 0.6;
+}
+
+.house-card-rating-label {
+    color: var(--text-tertiary);
+    flex-shrink: 0;
+}
+
+.house-card-rating-value {
+    color: #ff3b30;
+    font-weight: 600;
+    flex-shrink: 0;
 }
 
 .house-card-times {
@@ -261,7 +330,8 @@
     flex-shrink: 0;
 }
 
-.note-card-edit {
+.note-card-edit,
+.note-card-delete {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -280,6 +350,11 @@
 
 .note-card-edit:active {
     color: var(--accent-color);
+    background: var(--bg-secondary);
+}
+
+.note-card-delete:active {
+    color: var(--danger-color);
     background: var(--bg-secondary);
 }
 
@@ -359,11 +434,21 @@
 }
 
 .house-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm);
     font-size: var(--font-sm);
     font-weight: 600;
     color: var(--text-secondary);
     margin-bottom: var(--spacing-sm);
     padding-left: 2px;
+}
+
+.house-rating-total {
+    font-weight: 600;
+    color: #ff3b30;
+    flex-shrink: 0;
 }
 
 .house-section-title--action {
@@ -582,12 +667,40 @@
     font-size: var(--font-sm);
 }
 
+.checklist-stats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 0 var(--spacing-xs);
+    margin-bottom: var(--spacing-xs);
+    border-bottom: 1px solid var(--item-border);
+    font-size: var(--font-sm);
+    color: var(--text-secondary);
+    flex-wrap: wrap;
+}
+
+.checklist-stat b {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.checklist-stat--done b {
+    color: #248a3d;
+}
+
+.checklist-stat--fail b {
+    color: var(--danger-color);
+}
+
 .checklist-item {
     display: flex;
     align-items: center;
     gap: var(--spacing-sm);
     padding: 10px 0;
     border-bottom: 1px solid var(--item-border);
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .checklist-item:last-child {
@@ -628,9 +741,11 @@
     cursor: pointer;
     padding: 0;
     transition: background-color 0.15s, color 0.15s, transform 0.1s;
-    font-size: 21px;
+    font-size: 17px;
     line-height: 1;
     color: var(--text-tertiary);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
 .check-state-btn:active {
@@ -655,6 +770,12 @@
     color: #ffffff;
     font-size: 12px;
     line-height: 1;
+    flex-shrink: 0;
+}
+
+.state-dot--empty {
+    background: none;
+    border: 1.5px solid var(--text-tertiary);
 }
 
 .checklist-toolbar {

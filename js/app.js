@@ -21,25 +21,22 @@
         DB.getSetting('theme').then(function(theme) {
             UI.applyTheme(theme || 'light');
         });
-        DB.getSetting('defaultChecklist').then(function(items) {
-            if (!items) {
-                items = defaultChecklist.map(function(t) { return { id: UI.genId('c_'), text: t, state: null }; });
-                DB.setSetting('defaultChecklist', items);
-            }
-            renderDefaultChecklist(items);
-        });
-        DB.getSetting('detailedChecklist').then(function(items) {
-            if (!items) {
-                items = detailedChecklist.map(function(t) { return { id: UI.genId('c_'), text: t, state: null }; });
-                DB.setSetting('detailedChecklist', items);
-            }
-            renderDetailedChecklist(items);
+        ['basic', 'detail', 'backup1', 'backup2'].forEach(function(key) {
+            var conf = CHECKLIST_CONF[key];
+            DB.getSetting(conf.settingKey).then(function(items) {
+                if (!items) {
+                    items = CHECKLIST_SEED[key].map(function(t) { return { id: UI.genId('c_'), text: t, state: null }; });
+                    DB.setSetting(conf.settingKey, items);
+                }
+                renderChecklistTemplate(items, conf);
+            });
         });
         DB.getSetting('defaultRatings').then(function(items) {
             if (!items) {
                 items = defaultRatings.map(function(t) { return { id: UI.genId('r_'), name: t, value: 0 }; });
                 DB.setSetting('defaultRatings', items);
             }
+            renderRatingTemplate(items);
         });
     }
 
@@ -59,13 +56,128 @@
 
     var pendingScrollTop = null;
 
+    var SORT_MODE = 'created';
+
+    function applyHouseSort(houses) {
+        if (SORT_MODE === 'updated') {
+            houses.sort(function(a, b) {
+                return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+            });
+        } else if (SORT_MODE === 'rating') {
+            houses.sort(function(a, b) {
+                var ra = getRatingTotal(a);
+                var rb = getRatingTotal(b);
+                if (rb !== ra) return rb - ra;
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+        } else {
+            houses.sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+        }
+        return houses;
+    }
+
+    var houseListRenderToken = 0;
+
+    function bindHouseSortMenu() {
+        var btn = document.getElementById('btn-house-sort');
+        var menu = document.getElementById('house-sort-menu');
+        if (!btn || !menu) return;
+
+        function closeMenu() { menu.classList.add('hidden'); }
+        function openMenu() { menu.classList.remove('hidden'); }
+
+        btn.onclick = function(e) {
+            e.stopPropagation();
+            if (menu.classList.contains('hidden')) openMenu();
+            else closeMenu();
+        };
+
+        menu.querySelectorAll('.sort-option').forEach(function(opt) {
+            opt.onclick = function(e) {
+                e.stopPropagation();
+                SORT_MODE = opt.dataset.sort;
+                menu.querySelectorAll('.sort-option').forEach(function(o) {
+                    o.classList.toggle('active', o === opt);
+                });
+                closeMenu();
+                renderHouseList();
+            };
+        });
+
+        document.addEventListener('click', function() {
+            if (!menu.classList.contains('hidden')) closeMenu();
+        });
+        menu.addEventListener('click', function(e) { e.stopPropagation(); });
+    }
+
+    function buildHouseCard(h) {
+        var card = document.createElement('div');
+        card.className = 'house-card';
+
+        var fields = [
+            { label: '装修', value: formatField(h.decoration) },
+            { label: '户型', value: formatField(h.type), span: 2 },
+            { label: '楼层', value: formatField(h.floor) },
+            { label: '面积', value: formatField(h.area, '㎡') },
+            { label: '价格', value: formatField(h.price, '万') }
+        ];
+        var fieldsHtml = '';
+        fields.forEach(function(f) {
+            fieldsHtml += '<div class="house-card-field' + (f.span ? ' house-card-field--span2' : '') + '">' +
+                '<span class="house-card-field-label">' + f.label + '：</span>' +
+                '<span class="house-card-field-value">' + f.value + '</span>' +
+            '</div>';
+        });
+
+        var addressVal = formatField(h.address);
+        var addressEmpty = addressVal === '--';
+        var statusVal = (h.status && String(h.status).trim()) ? String(h.status).trim() : '--';
+        var statusEmpty = statusVal === '--';
+        var ratingTotal = getRatingTotal(h);
+
+        card.innerHTML =
+            '<div class="house-card-main">' +
+                '<div class="house-card-thumb"><i class="ri-home-smile-line"></i></div>' +
+                '<div class="house-card-body">' +
+                    '<div class="house-card-name-row">' +
+                        '<div class="house-card-name">' + (h.name || '未命名房源') + '</div>' +
+                        '<i class="ri-arrow-right-s-line house-card-arrow"></i>' +
+                    '</div>' +
+                    '<div class="house-card-address">' +
+                        '<span class="house-card-address-label">地址：</span>' +
+                        '<span class="house-card-address-value' + (addressEmpty ? ' is-empty' : '') + '">' + addressVal + '</span>' +
+                    '</div>' +
+                    '<div class="house-card-fields">' + fieldsHtml + '</div>' +
+                    '<div class="house-card-status">' +
+                        '<div class="house-card-rating">' +
+                            '<span class="house-card-rating-label">评分：</span>' +
+                            '<span class="house-card-rating-value">' + ratingTotal + '</span>' +
+                        '</div>' +
+                        '<div class="house-card-status-field">' +
+                            '<span class="house-card-status-label">状态：</span>' +
+                            '<span class="house-card-status-value' + (statusEmpty ? ' is-empty' : '') + '">' + statusVal + '</span>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="house-card-times">' +
+                '<span>创建 ' + UI.formatDateTime(h.createdAt) + '</span>' +
+                '<span>修改 ' + UI.formatDateTime(h.updatedAt || h.createdAt) + '</span>' +
+            '</div>';
+
+        card.onclick = function() { openHouseDetail(h.id); };
+        return card;
+    }
+
     function renderHouseList() {
         var listEl = document.getElementById('house-list');
         var keyword = document.getElementById('input-home-search').value.trim().toLowerCase();
         var restoreTop = pendingScrollTop;
         pendingScrollTop = null;
+        var token = ++houseListRenderToken;
         DB.getAllHouses().then(function(houses) {
-            houses.sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+            if (token !== houseListRenderToken) return;
+            applyHouseSort(houses);
             if (keyword) {
                 houses = houses.filter(function(h) {
                     return (h.name || '').toLowerCase().indexOf(keyword) !== -1 ||
@@ -75,87 +187,50 @@
             listEl.innerHTML = '';
             if (houses.length === 0) {
                 listEl.appendChild(UI.empty(keyword ? '没有匹配的房源' : '还没有房源，点击右上角添加'));
+                updateHouseListFade();
                 return;
             }
-            var remaining = houses.length;
             houses.forEach(function(h) {
-                var card = document.createElement('div');
-                card.className = 'house-card';
+                var card = buildHouseCard(h);
+                listEl.appendChild(card);
+                var thumbBox = card.querySelector('.house-card-thumb');
                 DB.getFirstPhotoByHouse(h.id).catch(function() { return null; }).then(function(photo) {
-                    var thumbHtml = '<i class="ri-home-smile-line"></i>';
-                    if (photo && photo.data) {
-                        thumbHtml = '<div class="house-card-thumb" style="background-image:url(\'' + photo.data + '\')"></div>';
-                    } else {
-                        thumbHtml = '<div class="house-card-thumb">' + thumbHtml + '</div>';
-                    }
-                    var fields = [
-                        { label: '装修', value: formatField(h.decoration) },
-                        { label: '户型', value: formatField(h.type), span: 2 },
-                        { label: '楼层', value: formatField(h.floor) },
-                        { label: '面积', value: formatField(h.area, '㎡') },
-                        { label: '价格', value: formatField(h.price, '万') }
-                    ];
-                    var fieldsHtml = '';
-                    fields.forEach(function(f) {
-                        fieldsHtml += '<div class="house-card-field' + (f.span ? ' house-card-field--span2' : '') + '">' +
-                            '<span class="house-card-field-label">' + f.label + '：</span>' +
-                            '<span class="house-card-field-value">' + f.value + '</span>' +
-                        '</div>';
-                    });
-                    var addressVal = formatField(h.address);
-                    var addressEmpty = addressVal === '--';
-                    var statusVal = (h.status && String(h.status).trim()) ? String(h.status).trim() : '--';
-                    var statusEmpty = statusVal === '--';
-                    card.innerHTML =
-                        '<div class="house-card-main">' +
-                            thumbHtml +
-                            '<div class="house-card-body">' +
-                                '<div class="house-card-name-row">' +
-                                    '<div class="house-card-name">' + (h.name || '未命名房源') + '</div>' +
-                                    '<i class="ri-arrow-right-s-line house-card-arrow"></i>' +
-                                '</div>' +
-                                '<div class="house-card-address">' +
-                                    '<span class="house-card-address-label">地址：</span>' +
-                                    '<span class="house-card-address-value' + (addressEmpty ? ' is-empty' : '') + '">' + addressVal + '</span>' +
-                                '</div>' +
-                                '<div class="house-card-fields">' + fieldsHtml + '</div>' +
-                                '<div class="house-card-status">' +
-                                    '<span class="house-card-status-label">状态：</span>' +
-                                    '<span class="house-card-status-value' + (statusEmpty ? ' is-empty' : '') + '">' + statusVal + '</span>' +
-                                '</div>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="house-card-times">' +
-                            '<span>创建 ' + UI.formatDateTime(h.createdAt) + '</span>' +
-                            '<span>修改 ' + UI.formatDateTime(h.updatedAt || h.createdAt) + '</span>' +
-                        '</div>';
-                    card.onclick = function() { openHouseDetail(h.id); };
-                    listEl.appendChild(card);
-                    remaining--;
-                    if (remaining === 0) {
-                        if (restoreTop != null) listEl.scrollTop = restoreTop;
-                        updateHouseListFade();
+                    if (token !== houseListRenderToken) return;
+                    if (photo && photo.data && thumbBox) {
+                        thumbBox.style.backgroundImage = 'url(\'' + photo.data + '\')';
+                        thumbBox.innerHTML = '';
                     }
                 });
             });
+            if (restoreTop != null) listEl.scrollTop = restoreTop;
+            updateHouseListFade();
         });
     }
 
     var CHECKLIST_CONF = {
-        basic: { settingKey: 'defaultChecklist', listId: 'default-checklist', toolbarId: 'default-checklist-toolbar', tabId: 'cl-tab-basic' },
-        detail: { settingKey: 'detailedChecklist', listId: 'detail-checklist', toolbarId: 'detail-checklist-toolbar', tabId: 'cl-tab-detail' }
+        basic: { settingKey: 'defaultChecklist', listId: 'default-checklist', toolbarId: 'default-checklist-toolbar', tabId: 'cl-tab-basic', houseListId: 'house-checklist', houseTabId: 'house-cl-tab-basic', statsId: 'house-cl-stats-basic' },
+        detail: { settingKey: 'detailedChecklist', listId: 'detail-checklist', toolbarId: 'detail-checklist-toolbar', tabId: 'cl-tab-detail', houseListId: 'house-checklist-detail', houseTabId: 'house-cl-tab-detail', statsId: 'house-cl-stats-detail' },
+        backup1: { settingKey: 'backupChecklist1', listId: 'backup1-checklist', toolbarId: 'backup1-checklist-toolbar', tabId: 'cl-tab-backup1', houseListId: 'house-checklist-backup1', houseTabId: 'house-cl-tab-backup1', statsId: 'house-cl-stats-backup1' },
+        backup2: { settingKey: 'backupChecklist2', listId: 'backup2-checklist', toolbarId: 'backup2-checklist-toolbar', tabId: 'cl-tab-backup2', houseListId: 'house-checklist-backup2', houseTabId: 'house-cl-tab-backup2', statsId: 'house-cl-stats-backup2' }
     };
 
+    var CHECKLIST_SEED = {
+        basic: defaultChecklist,
+        detail: detailedChecklist,
+        backup1: [],
+        backup2: []
+    };
+
+    function getConfBySettingKey(settingKey) {
+        for (var k in CHECKLIST_CONF) {
+            if (CHECKLIST_CONF[k].settingKey === settingKey) return CHECKLIST_CONF[k];
+        }
+        return CHECKLIST_CONF.basic;
+    }
+
     function getChecklistRenderer(settingKey) {
-        return settingKey === 'detailedChecklist' ? renderDetailedChecklist : renderDefaultChecklist;
-    }
-
-    function renderDefaultChecklist(items) {
-        renderChecklistTemplate(items, CHECKLIST_CONF.basic);
-    }
-
-    function renderDetailedChecklist(items) {
-        renderChecklistTemplate(items, CHECKLIST_CONF.detail);
+        var conf = getConfBySettingKey(settingKey);
+        return function(items) { renderChecklistTemplate(items, conf); };
     }
 
     function renderChecklistTemplate(items, conf) {
@@ -163,6 +238,9 @@
         var container = document.getElementById(conf.listId);
         if (!container) return;
         container.innerHTML = '';
+        if (items.length === 0) {
+            container.innerHTML = '<div class="checklist-empty">暂无清单项，可在上方粘贴文本生成</div>';
+        }
         items.forEach(function(item) {
             container.appendChild(createChecklistRow(item, true, null, conf));
         });
@@ -259,6 +337,143 @@
         });
     }
 
+    function renderRatingTemplate(items) {
+        items = items || [];
+        var container = document.getElementById('default-ratings');
+        if (!container) return;
+        container.innerHTML = '';
+        if (items.length === 0) {
+            container.innerHTML = '<div class="checklist-empty">暂无评分项，可在上方粘贴文本生成</div>';
+        }
+        items.forEach(function(item) {
+            container.appendChild(createRatingRow(item, items));
+        });
+        updateChecklistToolbar(container);
+    }
+
+    function createRatingRow(item, items) {
+        var row = document.createElement('div');
+        row.className = 'checklist-item';
+        row.dataset.id = item.id;
+
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'checklist-item-cb';
+        cb.onchange = function() { updateChecklistToolbar(row.parentNode); };
+        row.appendChild(cb);
+
+        var textSpan = document.createElement('span');
+        textSpan.className = 'checklist-item-text';
+        textSpan.textContent = item.name;
+        textSpan.ondblclick = function() {
+            var input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'checklist-edit-input';
+            input.value = item.name;
+            row.insertBefore(input, textSpan);
+            textSpan.style.display = 'none';
+            input.focus();
+            input.select();
+            function finish() {
+                item.name = input.value.trim() || item.name;
+                textSpan.textContent = item.name;
+                textSpan.style.display = '';
+                input.remove();
+                DB.setSetting('defaultRatings', items);
+            }
+            input.onblur = finish;
+            input.onkeydown = function(e) {
+                if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+                else if (e.key === 'Escape') { input.value = item.name; input.blur(); }
+            };
+        };
+        row.appendChild(textSpan);
+
+        var delBtn = document.createElement('button');
+        delBtn.className = 'checklist-del';
+        delBtn.innerHTML = '<i class="ri-delete-bin-line"></i>';
+        delBtn.title = '删除';
+        delBtn.onclick = function() {
+            UI.confirm('删除', '确定删除「' + item.name + '」？所有房源的该项评分都会同步删除。', function() {
+                var next = items.filter(function(i) { return i.id !== item.id; });
+                DB.setSetting('defaultRatings', next);
+                renderRatingTemplate(next);
+            });
+        };
+        row.appendChild(delBtn);
+
+        return row;
+    }
+
+    function bindRatingTemplate() {
+        var toolbar = document.getElementById('default-ratings-toolbar');
+        var container = document.getElementById('default-ratings');
+        if (toolbar && container) {
+            var allCb = toolbar.querySelector('.checklist-all-cb');
+            var delBtn = toolbar.querySelector('.checklist-batch-del');
+            allCb.onchange = function() {
+                var cbs = container.querySelectorAll('.checklist-item-cb');
+                for (var i = 0; i < cbs.length; i++) cbs[i].checked = allCb.checked;
+                updateChecklistToolbar(container);
+            };
+            delBtn.onclick = function() {
+                var cbs = container.querySelectorAll('.checklist-item-cb');
+                var ids = [];
+                for (var i = 0; i < cbs.length; i++) {
+                    if (cbs[i].checked) ids.push(cbs[i].closest('.checklist-item').dataset.id);
+                }
+                if (ids.length === 0) return;
+                UI.confirm('删除', '确定删除选中的 ' + ids.length + ' 项？所有房源的对应评分都会同步删除。', function() {
+                    DB.getSetting('defaultRatings').then(function(items) {
+                        items = (items || []).filter(function(it) { return ids.indexOf(it.id) === -1; });
+                        DB.setSetting('defaultRatings', items);
+                        renderRatingTemplate(items);
+                    });
+                });
+            };
+        }
+
+        var pasteInput = document.getElementById('input-paste-rating');
+        var pasteBtn = document.getElementById('btn-rating-paste');
+        if (pasteInput && pasteBtn) {
+            pasteBtn.onclick = function() {
+                var text = pasteInput.value;
+                if (!text.trim()) { UI.toast('请先粘贴内容', 'error'); return; }
+                var lines = text.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(function(l) { return l; });
+                if (lines.length === 0) { UI.toast('请先粘贴内容', 'error'); return; }
+                DB.getSetting('defaultRatings').then(function(items) {
+                    items = items || [];
+                    lines.forEach(function(t) {
+                        items.push({ id: UI.genId('r_'), name: t, value: 0 });
+                    });
+                    DB.setSetting('defaultRatings', items);
+                    pasteInput.value = '';
+                    renderRatingTemplate(items);
+                    UI.toast('已添加 ' + lines.length + ' 项', 'success');
+                });
+            };
+        }
+
+        var addInput = document.getElementById('input-rating-add');
+        var addBtn = document.getElementById('btn-rating-item-add');
+        if (addInput && addBtn) {
+            addBtn.onclick = function() {
+                var text = addInput.value.trim();
+                if (!text) return;
+                DB.getSetting('defaultRatings').then(function(items) {
+                    items = items || [];
+                    items.push({ id: UI.genId('r_'), name: text, value: 0 });
+                    DB.setSetting('defaultRatings', items);
+                    addInput.value = '';
+                    renderRatingTemplate(items);
+                });
+            };
+            addInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') addBtn.click();
+            });
+        }
+    }
+
     function createChecklistRow(item, isTemplate, house, conf) {
         conf = conf || CHECKLIST_CONF.basic;
         var renderer = getChecklistRenderer(conf.settingKey);
@@ -290,15 +505,19 @@
 
             var checkBtn = document.createElement('button');
             checkBtn.className = 'check-state-btn' + (item.state === 'done' ? ' check' : '');
-            checkBtn.innerHTML = item.state === 'done' ? '<span class="state-dot"><i class="ri-check-line"></i></span>' : '<i class="ri-checkbox-blank-circle-line"></i>';
+            checkBtn.innerHTML = item.state === 'done'
+                ? '<span class="state-dot"><i class="ri-check-line"></i></span>'
+                : '<span class="state-dot state-dot--empty"></span>';
             checkBtn.title = '通过';
-            checkBtn.onclick = function() { setChecklistState(house, item.id, 'done'); };
+            checkBtn.onclick = function() { setChecklistState(house, item.id, 'done', conf); };
 
             var failBtn = document.createElement('button');
             failBtn.className = 'check-state-btn' + (item.state === 'fail' ? ' fail' : '');
-            failBtn.innerHTML = item.state === 'fail' ? '<span class="state-dot"><i class="ri-close-line"></i></span>' : '<i class="ri-checkbox-blank-circle-line"></i>';
+            failBtn.innerHTML = item.state === 'fail'
+                ? '<span class="state-dot"><i class="ri-close-line"></i></span>'
+                : '<span class="state-dot state-dot--empty"></span>';
             failBtn.title = '不通过';
-            failBtn.onclick = function() { setChecklistState(house, item.id, 'fail'); };
+            failBtn.onclick = function() { setChecklistState(house, item.id, 'fail', conf); };
 
             btns.appendChild(checkBtn);
             btns.appendChild(failBtn);
@@ -325,13 +544,46 @@
         return row;
     }
 
-    function setChecklistState(house, itemId, state) {
+    function setChecklistState(house, itemId, state, conf) {
         if (!house) return;
         house.checklistStates = house.checklistStates || {};
-        house.checklistStates[itemId] = house.checklistStates[itemId] === state ? null : state;
+        var next = house.checklistStates[itemId] === state ? null : state;
+        house.checklistStates[itemId] = next;
         DB.putHouse(house).then(function() {
-            renderHouseChecklist();
+            var rows = document.querySelectorAll('.checklist-item[data-id="' + itemId + '"]');
+            for (var i = 0; i < rows.length; i++) applyChecklistRowState(rows[i], next);
+            refreshChecklistStats(conf, house);
         });
+    }
+
+    function refreshChecklistStats(conf, house) {
+        if (!conf || !conf.houseListId) return;
+        DB.getSetting(conf.settingKey).then(function(defaults) {
+            defaults = defaults || [];
+            var states = (house && house.checklistStates) || {};
+            var items = defaults.map(function(d) {
+                return { id: d.id, text: d.text, state: states[d.id] || null };
+            });
+            updateChecklistStats(conf, items);
+        });
+    }
+
+    function applyChecklistRowState(row, state) {
+        var textSpan = row.querySelector('.checklist-item-text');
+        var btns = row.querySelectorAll('.check-state-btn');
+        if (!textSpan || btns.length < 2) return;
+        var checkBtn = btns[0];
+        var failBtn = btns[1];
+        textSpan.classList.toggle('done', state === 'done');
+        textSpan.classList.toggle('failed', state === 'fail');
+        checkBtn.classList.toggle('check', state === 'done');
+        failBtn.classList.toggle('fail', state === 'fail');
+        checkBtn.innerHTML = state === 'done'
+            ? '<span class="state-dot"><i class="ri-check-line"></i></span>'
+            : '<span class="state-dot state-dot--empty"></span>';
+        failBtn.innerHTML = state === 'fail'
+            ? '<span class="state-dot"><i class="ri-close-line"></i></span>'
+            : '<span class="state-dot state-dot--empty"></span>';
     }
 
     function startEditText(span, item, conf) {
@@ -418,7 +670,7 @@
             if (statusEl) statusEl.value = h.status || '';
 
             renderHousePhotos();
-            renderHouseRatings(h.ratings || []);
+            renderHouseRatings();
             renderHouseChecklist();
 
             document.getElementById('house-notes').value = h.notes || '';
@@ -454,58 +706,132 @@
         });
     }
 
-    function renderHouseRatings(ratings) {
-        var h = getCurrentHouse();
-        ratings = ratings || h.ratings || [];
-        var container = document.getElementById('house-ratings');
-        container.innerHTML = '';
-        if (ratings.length === 0) {
-            DB.getSetting('defaultRatings').then(function(defaults) {
-                if (defaults && defaults.length > 0) {
-                    ratings = defaults.map(function(d) { return { id: UI.genId('r_'), name: d.name, value: 0 }; });
-                    h.ratings = ratings;
-                    DB.putHouse(h);
-                    renderHouseRatings(ratings);
-                }
-            });
-            return;
+    function migrateRatings(h, defaults) {
+        var values = {};
+        if (h.ratingValues) {
+            for (var k in h.ratingValues) values[k] = h.ratingValues[k];
         }
-        ratings.forEach(function(r) {
-            var item = document.createElement('div');
-            item.className = 'rating-item';
-            item.innerHTML =
-                '<span class="rating-item-name">' + r.name + '</span>' +
-                '<div class="rating-item-stars"></div>' +
-                '<button class="rating-del"><i class="ri-delete-bin-line"></i></button>';
-            var stars = item.querySelector('.rating-item-stars');
-            for (var i = 1; i <= 5; i++) {
-                var star = document.createElement('span');
-                star.className = 'rating-star' + (i <= r.value ? ' active' : '');
-                star.innerHTML = '<i class="ri-star-fill"></i>';
-                star.onclick = (function(val) { return function() {
-                    r.value = (r.value === val) ? 0 : val;
-                    saveCurrentHouse();
-                    renderHouseRatings(h.ratings);
-                }; })(i);
-                stars.appendChild(star);
-            }
-            item.querySelector('.rating-del').onclick = function() {
-                UI.confirm('删除评分', '确定删除「' + r.name + '」？', function() {
-                    h.ratings = h.ratings.filter(function(x) { return x.id !== r.id; });
-                    saveCurrentHouse();
-                    renderHouseRatings(h.ratings);
+        if (h.ratings && h.ratings.length) {
+            h.ratings.forEach(function(old) {
+                if (!old.value) return;
+                defaults.forEach(function(d) {
+                    if (d.name === old.name && !values[d.id]) values[d.id] = old.value;
                 });
-            };
-            container.appendChild(item);
+            });
+            h.ratingValues = values;
+            delete h.ratings;
+            DB.putHouse(h);
+            return values;
+        }
+        h.ratingValues = values;
+        return values;
+    }
+
+    function getRatingTotal(h) {
+        if (!h) return 0;
+        var total = 0;
+        var values = h.ratingValues || {};
+        var hasValues = false;
+        for (var k in values) {
+            hasValues = true;
+            total += values[k] || 0;
+        }
+        if (!hasValues && h.ratings && h.ratings.length) {
+            h.ratings.forEach(function(r) {
+                total += r.value || 0;
+            });
+        }
+        return total;
+    }
+
+    function updateRatingTotal(h, defaults) {
+        var el = document.getElementById('house-rating-total');
+        if (!el) return;
+        var values = (h && h.ratingValues) || {};
+        var total = 0;
+        var max = 0;
+        defaults.forEach(function(d) {
+            total += values[d.id] || 0;
+            max += 5;
+        });
+        el.textContent = '总评分 ' + total + (max ? ' / ' + max : '');
+    }
+
+    function renderHouseRatings() {
+        if (!currentHouseId) return;
+        DB.getHouse(currentHouseId).then(function(h) {
+            if (!h) return;
+            DB.getSetting('defaultRatings').then(function(defaults) {
+                defaults = defaults || [];
+                var values = migrateRatings(h, defaults);
+                var container = document.getElementById('house-ratings');
+                if (!container) return;
+                container.innerHTML = '';
+                if (defaults.length === 0) {
+                    container.innerHTML = '<div class="checklist-empty">暂无评分项，请到「评分」页面添加</div>';
+                    updateRatingTotal(h, defaults);
+                    return;
+                }
+                defaults.forEach(function(d) {
+                    var item = document.createElement('div');
+                    item.className = 'rating-item';
+                    item.innerHTML =
+                        '<span class="rating-item-name"></span>' +
+                        '<div class="rating-item-stars"></div>';
+                    item.querySelector('.rating-item-name').textContent = d.name;
+                    var stars = item.querySelector('.rating-item-stars');
+                    var cur = values[d.id] || 0;
+                    for (var i = 1; i <= 5; i++) {
+                        var star = document.createElement('span');
+                        star.className = 'rating-star' + (i <= cur ? ' active' : '');
+                        star.innerHTML = '<i class="ri-star-fill"></i>';
+                        star.onclick = (function(val) {
+                            return function() {
+                                DB.getHouse(currentHouseId).then(function(hh) {
+                                    hh.ratingValues = hh.ratingValues || {};
+                                    hh.ratingValues[d.id] = hh.ratingValues[d.id] === val ? 0 : val;
+                                    hh.updatedAt = Date.now();
+                                    DB.putHouse(hh).then(function() {
+                                        renderHouseRatings();
+                                        renderHouseList();
+                                    });
+                                });
+                            };
+                        })(i);
+                        stars.appendChild(star);
+                    }
+                    container.appendChild(item);
+                });
+                updateRatingTotal(h, defaults);
+            });
         });
     }
 
     function renderHouseChecklist() {
         DB.getHouse(currentHouseId).then(function(h) {
             if (!h) return;
-            renderHouseChecklistByConf(h, CHECKLIST_CONF.basic, 'house-checklist');
-            renderHouseChecklistByConf(h, CHECKLIST_CONF.detail, 'house-checklist-detail');
+            ['basic', 'detail', 'backup1', 'backup2'].forEach(function(key) {
+                var conf = CHECKLIST_CONF[key];
+                renderHouseChecklistByConf(h, conf, conf.houseListId);
+            });
         });
+    }
+
+    function updateChecklistStats(conf, items) {
+        if (!conf.statsId) return;
+        var el = document.getElementById(conf.statsId);
+        if (!el) return;
+        var total = items.length;
+        var done = 0;
+        var fail = 0;
+        items.forEach(function(it) {
+            if (it.state === 'done') done++;
+            else if (it.state === 'fail') fail++;
+        });
+        el.innerHTML =
+            '<span class="checklist-stat">共 <b>' + total + '</b> 项</span>' +
+            '<span class="checklist-stat checklist-stat--done">通过 <b>' + done + '</b></span>' +
+            '<span class="checklist-stat checklist-stat--fail">不通过 <b>' + fail + '</b></span>';
     }
 
     function renderHouseChecklistByConf(h, conf, containerId) {
@@ -530,12 +856,13 @@
             var container = document.getElementById(containerId);
             if (!container) return;
             container.innerHTML = '';
+            updateChecklistStats(conf, items);
             if (items.length === 0) {
                 container.innerHTML = '<div class="checklist-empty">清单为空，请到「清单模板」页面添加</div>';
                 return;
             }
             items.forEach(function(item) {
-                container.appendChild(createChecklistRow(item, false, h));
+                container.appendChild(createChecklistRow(item, false, h, conf));
             });
         });
     }
@@ -597,21 +924,19 @@
                 });
             });
         } else {
-            DB.getSetting('defaultRatings').then(function(defaultRt) {
-                var newHouse = Object.assign({
-                    id: UI.genId('h_'),
-                    createdAt: Date.now(),
-                    updatedAt: Date.now(),
-                    checklistStates: {},
-                    ratings: (defaultRt || []).map(function(d) { return { id: UI.genId('r_'), name: d.name, value: 0 }; }),
-                    geo: null, checkin: null, status: '', notes: ''
-                }, data);
-                DB.addHouse(newHouse).then(function() {
-                    UI.toast('已创建', 'success');
-                    currentHouseId = newHouse.id;
-                    openHouseDetail(newHouse.id);
-                    renderHouseList();
-                });
+            var newHouse = Object.assign({
+                id: UI.genId('h_'),
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+                checklistStates: {},
+                ratingValues: {},
+                geo: null, checkin: null, status: '', notes: ''
+            }, data);
+            DB.addHouse(newHouse).then(function() {
+                UI.toast('已创建', 'success');
+                currentHouseId = newHouse.id;
+                openHouseDetail(newHouse.id);
+                renderHouseList();
             });
         }
     }
@@ -621,6 +946,7 @@
             DB.deleteHouse(currentHouseId).then(function() {
                 UI.toast('已删除', 'success');
                 currentHouseId = null;
+                showNav();
                 UI.showPage('page-home');
                 renderHouseList();
             });
@@ -646,13 +972,27 @@
                         '<div class="note-card-time">修改 ' + UI.formatDateTime(n.updatedAt) + '</div>' +
                     '</div>' +
                     '<button class="note-card-edit" title="编辑"><i class="ri-edit-line"></i></button>' +
+                    '<button class="note-card-delete" title="删除"><i class="ri-delete-bin-line"></i></button>' +
                     '<i class="ri-arrow-right-s-line note-card-arrow"></i>';
                 card.onclick = function() { openNoteDetail(n.id); };
                 card.querySelector('.note-card-edit').onclick = function(e) {
                     e.stopPropagation();
                     openNoteEdit(n.id);
                 };
+                card.querySelector('.note-card-delete').onclick = function(e) {
+                    e.stopPropagation();
+                    deleteNote(n);
+                };
                 listEl.appendChild(card);
+            });
+        });
+    }
+
+    function deleteNote(n) {
+        UI.confirm('删除记事', '确定删除「' + (n.title || '无标题') + '」？删除后无法恢复。', function() {
+            DB.deleteNote(n.id).then(function() {
+                UI.toast('已删除', 'success');
+                renderNoteList();
             });
         });
     }
@@ -736,15 +1076,33 @@
                 showNav();
                 UI.switchTab(btn.dataset.page);
                 if (btn.dataset.page === 'home') renderHouseList();
+                if (btn.dataset.page === 'ratings') {
+                    DB.getSetting('defaultRatings').then(function(items) {
+                        renderRatingTemplate(items);
+                    });
+                }
                 if (btn.dataset.page === 'checklist') {
-                    DB.getSetting('defaultChecklist').then(renderDefaultChecklist);
-                    DB.getSetting('detailedChecklist').then(renderDetailedChecklist);
+                    ['basic', 'detail', 'backup1', 'backup2'].forEach(function(key) {
+                        var conf = CHECKLIST_CONF[key];
+                        DB.getSetting(conf.settingKey).then(function(items) {
+                            renderChecklistTemplate(items, conf);
+                        });
+                    });
                 }
                 if (btn.dataset.page === 'notes') renderNoteList();
             };
         });
 
         document.getElementById('btn-note-new').onclick = openNewNote;
+        document.getElementById('btn-page-refresh').onclick = function() {
+            if (window.caches) {
+                caches.keys().then(function(keys) {
+                    return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+                }).catch(function() {}).then(function() { location.reload(); });
+                return;
+            }
+            location.reload();
+        };
         document.getElementById('btn-note-edit-back').onclick = function() {
             if (currentNoteId && noteEditFromDetail) { openNoteDetail(currentNoteId); return; }
             showNav();
@@ -762,6 +1120,7 @@
         };
 
         document.getElementById('btn-house-new').onclick = openNewHouse;
+        bindHouseSortMenu();
         document.getElementById('btn-house-detail-back').onclick = function() {
             saveHouseDetailNotes();
             showNav();
@@ -849,8 +1208,9 @@
                     document.querySelectorAll('[data-cl-tab]').forEach(function(b) {
                         b.classList.toggle('active', b === btn);
                     });
-                    document.getElementById('cl-tab-basic').classList.toggle('hidden', clTab !== 'basic');
-                    document.getElementById('cl-tab-detail').classList.toggle('hidden', clTab !== 'detail');
+                    ['basic', 'detail', 'backup1', 'backup2'].forEach(function(key) {
+                        document.getElementById(CHECKLIST_CONF[key].tabId).classList.toggle('hidden', clTab !== key);
+                    });
                     return;
                 }
                 var hclTab = btn.dataset.hclTab;
@@ -858,31 +1218,29 @@
                     document.querySelectorAll('[data-hcl-tab]').forEach(function(b) {
                         b.classList.toggle('active', b === btn);
                     });
-                    document.getElementById('house-cl-tab-basic').classList.toggle('hidden', hclTab !== 'basic');
-                    document.getElementById('house-cl-tab-detail').classList.toggle('hidden', hclTab !== 'detail');
+                    ['basic', 'detail', 'backup1', 'backup2'].forEach(function(key) {
+                        document.getElementById(CHECKLIST_CONF[key].houseTabId).classList.toggle('hidden', hclTab !== key);
+                    });
                 }
             };
         });
 
         bindChecklistPaste('input-paste-checklist', 'btn-checklist-paste', CHECKLIST_CONF.basic);
         bindChecklistPaste('input-paste-detail', 'btn-checklist-detail-paste', CHECKLIST_CONF.detail);
+        bindChecklistPaste('input-paste-backup1', 'btn-checklist-backup1-paste', CHECKLIST_CONF.backup1);
+        bindChecklistPaste('input-paste-backup2', 'btn-checklist-backup2-paste', CHECKLIST_CONF.backup2);
 
         bindChecklistAdd('input-checklist-add', 'btn-checklist-add', CHECKLIST_CONF.basic);
         bindChecklistAdd('input-detail-add', 'btn-checklist-detail-add', CHECKLIST_CONF.detail);
+        bindChecklistAdd('input-backup1-add', 'btn-checklist-backup1-add', CHECKLIST_CONF.backup1);
+        bindChecklistAdd('input-backup2-add', 'btn-checklist-backup2-add', CHECKLIST_CONF.backup2);
 
         bindChecklistToolbar(CHECKLIST_CONF.basic);
         bindChecklistToolbar(CHECKLIST_CONF.detail);
+        bindChecklistToolbar(CHECKLIST_CONF.backup1);
+        bindChecklistToolbar(CHECKLIST_CONF.backup2);
 
-        document.getElementById('btn-rating-add').onclick = function() {
-            var name = prompt('输入评分项名称', '');
-            if (!name) return;
-            DB.getHouse(currentHouseId).then(function(h) {
-                h.ratings = h.ratings || [];
-                h.ratings.push({ id: UI.genId('r_'), name: name.trim(), value: 0 });
-                DB.putHouse(h);
-                renderHouseRatings(h.ratings);
-            });
-        };
+        bindRatingTemplate();
 
         document.getElementById('btn-data-export').onclick = function() {
             UI.toast('正在整理数据…', 'info');
@@ -929,11 +1287,11 @@
                         DB.getSetting('theme').then(function(theme) {
                             UI.applyTheme(theme || 'light');
                         });
-                        DB.getSetting('defaultChecklist').then(function(items) {
-                            if (items) renderDefaultChecklist(items);
-                        });
-                        DB.getSetting('detailedChecklist').then(function(items) {
-                            if (items) renderDetailedChecklist(items);
+                        ['basic', 'detail', 'backup1', 'backup2'].forEach(function(key) {
+                            var conf = CHECKLIST_CONF[key];
+                            DB.getSetting(conf.settingKey).then(function(items) {
+                                if (items) renderChecklistTemplate(items, conf);
+                            });
                         });
                         renderHouseList();
                     }).catch(function(err) {
