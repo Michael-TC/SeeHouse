@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="看房笔记">
+    <meta name="theme-color" content="#007aff">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-512.svg">
+    <title>看房笔记</title>
+    <script>var __v=Date.now();function _l(s){document.write('<link rel="stylesheet" href="'+s+'?v='+__v+'">')}</script>
+    <script>_l('css/variables.css');_l('css/base.css');_l('css/app.css');</script>
+</head>
+<body>
+<div id="app-shell">
+    <div id="pages-container">
+        <!-- ========== Tab 1: 房源 ========== -->
+        <div id="page-houses" class="page page-tab active">
+            <div class="page-header">
+                <span class="page-title">房源</span>
+                <div class="header-actions">
+                    <button id="btn-refresh-pos" class="icon-btn" title="刷新当前位置">📍</button>
+                </div>
+            </div>
+            <div class="page-content">
+                <div class="search-filter-bar">
+                    <input type="text" id="input-house-search" class="form-input" placeholder="搜索小区 / 地址">
+                    <select id="select-house-status" class="form-select">
+                        <option value="">全部状态</option>
+                        <option value="todo">待看</option>
+                        <option value="done">已看</option>
+                        <option value="intention">意向</option>
+                        <option value="decided">已定</option>
+                        <option value="abandon">放弃</option>
+                    </select>
+                </div>
+                <div id="house-list" class="house-list"></div>
+                <div id="house-empty" class="empty-state hidden">
+                    <div class="empty-icon">🏠</div>
+                    <div class="empty-text">还没有房源</div>
+                    <div class="empty-hint">点击右下角 + 添加第一套</div>
+                </div>
+            </div>
+            <button id="btn-add-house" class="fab" title="新增房源">+</button>
+        </div>
+
+        <!-- ========== Tab 2: 清单 ========== -->
+        <div id="page-checklist" class="page page-tab">
+            <div class="page-header">
+                <span class="page-title">清单</span>
+                <div class="header-actions">
+                    <button id="btn-checklist-template-edit" class="icon-btn" title="编辑默认清单">📋</button>
+                </div>
+            </div>
+            <div class="page-content">
+                <div class="checklist-tabs">
+                    <button class="checklist-tab active" data-cl-tab="template">默认清单模板</button>
+                    <button class="checklist-tab" data-cl-tab="houses">各房源清单</button>
+                </div>
+                <!-- 模板视图 -->
+                <div id="cl-tab-template" class="cl-tab-pane active">
+                    <div class="paste-box-wrap">
+                        <div class="paste-box-label">粘贴文本 → 自动生成勾选项</div>
+                        <textarea id="textarea-paste" class="form-textarea" rows="4" placeholder="把一段文本粘贴进来，按换行自动拆成待办..."></textarea>
+                        <div class="paste-box-actions">
+                            <button id="btn-paste-read" class="btn btn-secondary">从剪贴板读取</button>
+                            <button id="btn-paste-split" class="btn btn-primary">拆分成勾选项</button>
+                        </div>
+                    </div>
+                    <div class="checklist-editor-header">
+                        <span>默认清单模板</span>
+                        <span class="checklist-hint">修改后不影响已创建房源的清单</span>
+                    </div>
+                    <div id="template-checklist" class="checklist-items"></div>
+                    <button id="btn-template-add" class="btn btn-secondary btn-block">+ 添加一项</button>
+                </div>
+                <!-- 各房源清单视图 -->
+                <div id="cl-tab-houses" class="cl-tab-pane">
+                    <div id="house-checklist-list" class="house-checklist-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== Tab 3: 设置 ========== -->
+        <div id="page-settings" class="page page-tab">
+            <div class="page-header">
+                <span class="page-title">设置</span>
+            </div>
+            <div class="page-content">
+                <div class="settings-section">
+                    <div class="settings-section-title">主题</div>
+                    <div class="theme-selector">
+                        <button class="theme-btn" data-theme="light">☀️ 浅色</button>
+                        <button class="theme-btn" data-theme="dark">🌙 深色</button>
+                        <button class="theme-btn" data-theme="green">🌿 淡绿</button>
+                        <button class="theme-btn" data-theme="pink">🌸 淡粉</button>
+                        <button class="theme-btn" data-theme="cyan">💎 淡青</button>
+                        <button class="theme-btn" data-theme="purple">🟣 蓝紫</button>
+                        <button class="theme-btn" data-theme="darkblue">🔮 深蓝紫</button>
+                        <button class="theme-btn" data-theme="parchment">📜 羊皮卷</button>
+                    </div>
+                </div>
+                <div class="settings-section">
+                    <div class="settings-section-title">当前位置</div>
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">经纬度</div>
+                            <div class="settings-item-desc" id="current-pos-text">未定位</div>
+                        </div>
+                        <button id="btn-get-pos" class="btn btn-primary">刷新</button>
+                    </div>
+                </div>
+                <div class="settings-section">
+                    <div class="settings-section-title">评分维度（全局）</div>
+                    <div id="rating-dimensions" class="rating-dimensions"></div>
+                    <div class="rating-add-bar">
+                        <input type="text" id="input-rating-dim" class="form-input" placeholder="添加新维度（如：电梯、车位）">
+                        <button id="btn-rating-add" class="btn btn-primary">添加</button>
+                    </div>
+                </div>
+                <div class="settings-section">
+                    <div class="settings-section-title">数据</div>
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">导出全部（含照片）</div>
+                            <div class="settings-item-desc">打包成一个 JSON 文件</div>
+                        </div>
+                        <button id="btn-export" class="btn btn-primary">导出</button>
+                    </div>
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">导入</div>
+                            <div class="settings-item-desc">选择之前导出的 JSON</div>
+                        </div>
+                        <button id="btn-import" class="btn btn-secondary">选择文件</button>
+                        <input type="file" id="file-import" accept="application/json" style="display:none">
+                    </div>
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">清空全部数据</div>
+                            <div class="settings-item-desc">⚠️ 不可恢复</div>
+                        </div>
+                        <button id="btn-clear-all" class="btn btn-danger">清空</button>
+                    </div>
+                </div>
+                <div class="settings-section">
+                    <div class="settings-section-title">关于</div>
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">看房笔记</div>
+                            <div class="settings-item-desc">纯静态本地应用，无后台无同步</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 房源详情（子页） ========== -->
+        <div id="page-house-detail" class="page">
+            <div class="page-header">
+                <button id="btn-detail-back" class="icon-btn back-btn">‹ 返回</button>
+                <span id="detail-title" class="header-title">房源详情</span>
+                <div class="header-actions">
+                    <button id="btn-detail-edit" class="icon-btn" title="编辑">✏️</button>
+                    <button id="btn-detail-delete" class="icon-btn" title="删除">🗑</button>
+                </div>
+            </div>
+            <div class="page-content detail-content">
+                <!-- 基本信息卡片 -->
+                <div class="detail-section">
+                    <div class="detail-section-title">基本信息</div>
+                    <div class="detail-info-grid">
+                        <div class="info-row"><span class="info-key">小区</span><span id="d-name" class="info-val">-</span></div>
+                        <div class="info-row"><span class="info-key">地址</span><span id="d-address" class="info-val">-</span></div>
+                        <div class="info-row"><span class="info-key">户型</span><span id="d-layout" class="info-val">-</span></div>
+                        <div class="info-row"><span class="info-key">面积</span><span id="d-area" class="info-val">-</span></div>
+                        <div class="info-row"><span class="info-key">租金/售价</span><span id="d-price" class="info-val">-</span></div>
+                        <div class="info-row"><span class="info-key">楼层</span><span id="d-floor" class="info-val">-</span></div>
+                        <div class="info-row"><span class="info-key">联系人</span><span id="d-contact" class="info-val">-</span></div>
+                        <div class="info-row"><span class="info-key">看房时间</span><span id="d-viewtime" class="info-val">-</span></div>
+                        <div class="info-row"><span class="info-key">状态</span><span id="d-status" class="info-val">-</span></div>
+                    </div>
+                </div>
+
+                <!-- 定位卡片 -->
+                <div class="detail-section">
+                    <div class="detail-section-title">位置</div>
+                    <div class="pos-card">
+                        <div id="d-pos-text" class="pos-text">未定位</div>
+                        <div class="pos-btns">
+                            <button id="btn-detail-pos-refresh" class="btn btn-secondary">📍 重新定位</button>
+                            <button id="btn-detail-pos-open" class="btn btn-primary">🗺 在地图中打开</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 定位打卡历史 -->
+                <div class="detail-section" id="detail-checkins-section">
+                    <div class="detail-section-title">看房打卡</div>
+                    <div id="d-checkins" class="checkin-list"></div>
+                    <button id="btn-detail-checkin" class="btn btn-secondary btn-block">📍 打一个新卡</button>
+                </div>
+
+                <!-- 照片卡片 -->
+                <div class="detail-section">
+                    <div class="detail-section-title">照片</div>
+                    <div id="d-photos" class="photo-grid"></div>
+                    <div class="photo-add-bar">
+                        <label class="btn btn-secondary">📷 拍照<input type="file" accept="image/*" capture="environment" hidden data-photo-capture="true"></label>
+                        <label class="btn btn-secondary">🖼 相册<input type="file" accept="image/*" hidden data-photo-capture="false"></label>
+                    </div>
+                </div>
+
+                <!-- 评分卡片 -->
+                <div class="detail-section">
+                    <div class="detail-section-title">评分</div>
+                    <div id="d-ratings" class="rating-list"></div>
+                </div>
+
+                <!-- 清单卡片 -->
+                <div class="detail-section">
+                    <div class="detail-section-title">看房清单</div>
+                    <div class="detail-checklist-header">
+                        <span id="d-checklist-progress" class="checklist-progress">0/0</span>
+                        <button id="btn-cl-from-template" class="btn btn-secondary btn-sm">从默认模板复制</button>
+                        <button id="btn-cl-from-paste" class="btn btn-secondary btn-sm">粘贴生成</button>
+                        <button id="btn-cl-add-item" class="btn btn-primary btn-sm">+ 新建清单项</button>
+                    </div>
+                    <div id="d-checklists" class="house-checklists-group"></div>
+                </div>
+
+                <!-- 自由备注 -->
+                <div class="detail-section">
+                    <div class="detail-section-title">自由备注</div>
+                    <textarea id="d-notes" class="form-textarea" rows="4" placeholder="随手写点什么..."></textarea>
+                    <button id="btn-notes-save" class="btn btn-primary btn-block">保存备注</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 编辑房源（弹窗） ========== -->
+        <div id="modal-house-edit" class="modal-overlay hidden">
+            <div class="modal-content modal-wide">
+                <div class="modal-title">编辑房源</div>
+                <div class="form-grid">
+                    <div class="form-field"><label class="form-label">小区名 *</label><input type="text" id="e-name" class="form-input"></div>
+                    <div class="form-field"><label class="form-label">地址</label><input type="text" id="e-address" class="form-input"></div>
+                    <div class="form-field"><label class="form-label">户型</label><input type="text" id="e-layout" class="form-input" placeholder="如 2室1厅"></div>
+                    <div class="form-field"><label class="form-label">面积(㎡)</label><input type="number" id="e-area" class="form-input"></div>
+                    <div class="form-field"><label class="form-label">租金/售价</label><input type="text" id="e-price" class="form-input" placeholder="如 3500/月 或 180万"></div>
+                    <div class="form-field"><label class="form-label">楼层</label><input type="text" id="e-floor" class="form-input" placeholder="如 6/12"></div>
+                    <div class="form-field"><label class="form-label">联系人</label><input type="text" id="e-contact" class="form-input"></div>
+                    <div class="form-field"><label class="form-label">看房时间</label><input type="datetime-local" id="e-viewtime" class="form-input"></div>
+                    <div class="form-field"><label class="form-label">状态</label>
+                        <select id="e-status" class="form-select">
+                            <option value="todo">待看</option>
+                            <option value="done">已看</option>
+                            <option value="intention">意向</option>
+                            <option value="decided">已定</option>
+                            <option value="abandon">放弃</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button id="btn-edit-cancel" class="btn btn-secondary">取消</button>
+                    <button id="btn-edit-save" class="btn btn-primary">保存</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 粘贴清单弹窗 ========== -->
+        <div id="modal-paste-checklist" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-title">粘贴文本 → 清单</div>
+                <textarea id="modal-paste-text" class="form-textarea" rows="6" placeholder="粘贴一段文本..."></textarea>
+                <div class="modal-actions">
+                    <button id="btn-modal-paste-read" class="btn btn-secondary">📋 读剪贴板</button>
+                    <button id="btn-modal-paste-cancel" class="btn btn-secondary">取消</button>
+                    <button id="btn-modal-paste-ok" class="btn btn-primary">拆分生成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 底部 Tab 导航 ========== -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" data-tab="houses">
+            <span class="nav-icon">🏠</span><span class="nav-label">房源</span>
+        </button>
+        <button class="nav-item" data-tab="checklist">
+            <span class="nav-icon">✅</span><span class="nav-label">清单</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+            <span class="nav-icon">⚙️</span><span class="nav-label">设置</span>
+        </button>
+    </nav>
+
+    <!-- 大图查看 -->
+    <div id="photo-viewer" class="photo-viewer hidden">
+        <button id="btn-photo-close" class="photo-viewer-close">✕</button>
+        <img id="photo-viewer-img" alt="">
+        <button id="btn-photo-prev" class="photo-nav photo-prev">‹</button>
+        <button id="btn-photo-next" class="photo-nav photo-next">›</button>
+    </div>
+
+    <div id="toast-container"></div>
+</div>
+
+<script src="js/db.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/photo.js"></script>
+<script src="js/checklist.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+            navigator.serviceWorker.register('sw.js').catch(function(){});
+        });
+    }
+</script>
+</body>
+</html>

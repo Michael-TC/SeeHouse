@@ -1,0 +1,19 @@
+{
+    "name": "看房笔记",
+    "short_name": "看房",
+    "start_url": "index.html",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#e8e8ed",
+    "theme_color": "#007aff",
+    "description": "纯静态看房笔记应用，本地存储，支持定位、拍照、清单",
+    "icons": [
+        {
+            "src": "icons/icon-512.svg",
+            "sizes": "512x512",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}
