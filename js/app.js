@@ -677,6 +677,39 @@
         });
     }
 
+    function openPhotoViewer(src) {
+        var viewer = document.getElementById('photo-viewer');
+        var img = document.getElementById('photo-viewer-img');
+        var closeBtn = document.getElementById('photo-viewer-close');
+        if (!viewer || !img) return;
+        img.src = src;
+        viewer.classList.remove('hidden');
+        closeBtn.onclick = function(e) {
+            e.stopPropagation();
+            closePhotoViewer();
+        };
+        viewer.onclick = function(e) {
+            if (e.target === viewer) closePhotoViewer();
+        };
+        document.addEventListener('keydown', handlePhotoViewerKey);
+    }
+
+    function handlePhotoViewerKey(e) {
+        if (e.key === 'Escape') {
+            document.removeEventListener('keydown', handlePhotoViewerKey);
+            closePhotoViewer();
+        }
+    }
+
+    function closePhotoViewer() {
+        var viewer = document.getElementById('photo-viewer');
+        var img = document.getElementById('photo-viewer-img');
+        if (!viewer) return;
+        viewer.classList.add('hidden');
+        if (img) img.src = '';
+        document.removeEventListener('keydown', handlePhotoViewerKey);
+    }
+
     function renderHousePhotos() {
         DB.getPhotosByHouse(currentHouseId).then(function(photos) {
             var container = document.getElementById('house-photos');
@@ -692,6 +725,7 @@
                     ? '<img src="' + p.data + '" alt="">'
                     : '<div class="house-photo-empty">照片数据丢失</div>';
                 item.innerHTML = inner + '<button class="house-photo-del"><i class="ri-close-line"></i></button>';
+                item.onclick = function() { if (p.data) openPhotoViewer(p.data); };
                 item.querySelector('.house-photo-del').onclick = function(e) {
                     e.stopPropagation();
                     UI.confirm('删除照片', '确定删除这张照片？', function() {
