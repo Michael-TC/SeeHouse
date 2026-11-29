@@ -59,6 +59,9 @@
 
     var pendingScrollTop = null;
 
+    var houseBatchMode = false;
+    var selectedHouseIds = [];
+
     var SORT_MODE = 'created';
 
     function applyHouseSort(houses) {
@@ -168,8 +171,77 @@
                 '<span>修改 ' + UI.formatDateTime(h.updatedAt || h.createdAt) + '</span>' +
             '</div>';
 
-        card.onclick = function() { openHouseDetail(h.id); };
+        if (houseBatchMode) {
+            card.classList.add('house-card--selectable');
+            if (selectedHouseIds.indexOf(h.id) !== -1) card.classList.add('house-card--selected');
+            var cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.className = 'checklist-item-cb house-card-cb';
+            cb.dataset.houseId = h.id;
+            cb.checked = selectedHouseIds.indexOf(h.id) !== -1;
+            cb.onchange = function() {
+                if (cb.checked) {
+                    if (selectedHouseIds.indexOf(h.id) === -1) selectedHouseIds.push(h.id);
+                } else {
+                    selectedHouseIds = selectedHouseIds.filter(function(x) { return x !== h.id; });
+                }
+                card.classList.toggle('house-card--selected', cb.checked);
+                updateHouseBatchBar();
+            };
+            var mainRow = card.querySelector('.house-card-main');
+            if (mainRow) mainRow.insertBefore(cb, mainRow.firstChild);
+            card.onclick = function(e) {
+                if (e.target === cb) return;
+                cb.checked = !cb.checked;
+                cb.onchange();
+            };
+        } else {
+            card.onclick = function() { openHouseDetail(h.id); };
+        }
         return card;
+    }
+
+    function updateHouseBatchBar() {
+        var bar = document.getElementById('house-batch-bar');
+        if (!bar) return;
+        bar.classList.toggle('hidden', !houseBatchMode);
+        if (!houseBatchMode) return;
+        var delBtn = document.getElementById('btn-house-batch-del');
+        if (delBtn) {
+            delBtn.disabled = selectedHouseIds.length === 0;
+            delBtn.innerHTML = '<i class="ri-delete-bin-line"></i> 删除所选' + (selectedHouseIds.length ? ' (' + selectedHouseIds.length + ')' : '');
+        }
+        var allCb = document.getElementById('house-batch-all');
+        if (allCb) {
+            var cards = document.querySelectorAll('.house-card-cb');
+            var total = cards.length;
+            var checked = 0;
+            cards.forEach(function(c) { if (c.checked) checked++; });
+            allCb.checked = total > 0 && checked === total;
+            allCb.indeterminate = checked > 0 && checked < total;
+        }
+    }
+
+    function setHouseBatchMode(on) {
+        houseBatchMode = !!on;
+        selectedHouseIds = [];
+        renderHouseList();
+    }
+
+    function deleteSelectedHouses() {
+        if (selectedHouseIds.length === 0) return;
+        var count = selectedHouseIds.length;
+        UI.confirm('删除房源', '确定删除选中的 ' + count + ' 个房源？所有照片、视频和清单都会删除，无法恢复。', function() {
+            var ids = selectedHouseIds.slice();
+            Promise.all(ids.map(function(id) { return DB.deleteHouse(id); })).then(function() {
+                UI.toast('已删除 ' + count + ' 个房源', 'success');
+                selectedHouseIds = [];
+                if (ids.indexOf(currentHouseId) !== -1) currentHouseId = null;
+                renderHouseList();
+            }).catch(function() {
+                UI.toast('删除失败', 'error');
+            });
+        });
     }
 
     function renderHouseList() {
@@ -191,6 +263,7 @@
             if (houses.length === 0) {
                 listEl.appendChild(UI.empty(keyword ? '没有匹配的房源' : '还没有房源，点击右上角添加'));
                 updateHouseListFade();
+                updateHouseBatchBar();
                 return;
             }
             houses.forEach(function(h) {
@@ -207,6 +280,7 @@
             });
             if (restoreTop != null) listEl.scrollTop = restoreTop;
             updateHouseListFade();
+            updateHouseBatchBar();
         });
     }
 
@@ -789,6 +863,13 @@
 
     function renderHouseDetail() {
         DB.getHouse(currentHouseId).then(function(h) {
+            if (!h) {
+                UI.toast('房源数据不存在', 'error');
+                showNav();
+                UI.showPage('page-home');
+                renderHouseList();
+                return;
+            }
             var titleEl = document.getElementById('house-detail-title');
             titleEl.textContent = h.name || '房源详情';
 
@@ -830,6 +911,8 @@
             renderHouseChecklist();
 
             document.getElementById('house-notes').value = h.notes || '';
+        }).catch(function(err) {
+            UI.toast('详情加载失败: ' + ((err && err.message) || '未知错误'), 'error');
         });
     }
 
@@ -916,12 +999,23 @@
         var el = document.getElementById('video-viewer-el');
         var closeBtn = document.getElementById('video-viewer-close');
         if (!viewer || !el) return;
-        if (!v || !v.blob) { UI.toast('视频数据丢失', 'error'); return; }
-        releaseVideoUrl();
-        currentVideoUrl = URL.createObjectURL(v.blob);
-        el.src = currentVideoUrl;
-        viewer.classList.remove('hidden');
-        el.play().catch(function() {});
+        if (!v) { UI.toast('视频数据丢失', 'error'); return; }
+        var loadBlob;
+        if (v.blob) {
+            loadBlob = Promise.resolve(v.blob);
+        } else {
+            loadBlob = DB.getVideoBlob(v.id);
+        }
+        loadBlob.then(function(blob) {
+            if (!blob) { UI.toast('视频数据丢失', 'error'); return; }
+            releaseVideoUrl();
+            currentVideoUrl = URL.createObjectURL(blob);
+            el.src = currentVideoUrl;
+            viewer.classList.remove('hidden');
+            el.play().catch(function() {});
+        }).catch(function() {
+            UI.toast('视频读取失败', 'error');
+        });
         closeBtn.onclick = function(e) {
             e.stopPropagation();
             closeVideoViewer();
@@ -953,8 +1047,8 @@
 
     function renderHouseVideos() {
         if (!currentHouseId) return;
+        var container = document.getElementById('house-videos');
         DB.getVideosByHouse(currentHouseId).then(function(videos) {
-            var container = document.getElementById('house-videos');
             if (!container) return;
             container.innerHTML = '';
             if (videos.length === 0) {
@@ -984,6 +1078,10 @@
                 };
                 container.appendChild(item);
             });
+        }).catch(function() {
+            if (container) {
+                container.innerHTML = '<div class="house-photo-empty">视频加载失败</div>';
+            }
         });
     }
 
@@ -1450,6 +1548,11 @@
         document.querySelectorAll('.nav-item').forEach(function(btn) {
             btn.onclick = function() {
                 showNav();
+                if (btn.dataset.page !== 'home' && houseBatchMode) {
+                    houseBatchMode = false;
+                    selectedHouseIds = [];
+                    updateHouseBatchBar();
+                }
                 UI.switchTab(btn.dataset.page);
                 if (btn.dataset.page === 'home') renderHouseList();
                 if (btn.dataset.page === 'ratings') {
@@ -1505,6 +1608,22 @@
 
         document.getElementById('btn-house-new').onclick = openNewHouse;
         bindHouseSortMenu();
+        document.getElementById('btn-house-batch').onclick = function() { setHouseBatchMode(!houseBatchMode); };
+        document.getElementById('btn-house-batch-cancel').onclick = function() { setHouseBatchMode(false); };
+        document.getElementById('btn-house-batch-del').onclick = deleteSelectedHouses;
+        document.getElementById('house-batch-all').onchange = function(e) {
+            var checked = e.target.checked;
+            selectedHouseIds = [];
+            document.querySelectorAll('.house-card-cb').forEach(function(cb) { cb.checked = checked; });
+            document.querySelectorAll('.house-card').forEach(function(card) { card.classList.toggle('house-card--selected', checked); });
+            if (checked) {
+                document.querySelectorAll('.house-card-cb').forEach(function(cb) {
+                    var id = cb.dataset.houseId;
+                    if (id && selectedHouseIds.indexOf(id) === -1) selectedHouseIds.push(id);
+                });
+            }
+            updateHouseBatchBar();
+        };
         document.getElementById('btn-house-detail-back').onclick = function() {
             closeVideoViewer();
             closePhotoViewer();
@@ -1909,6 +2028,7 @@
             loadSettings();
             renderHouseList();
             initNav();
+            DB.migrateVideoBlobs();
         }).catch(function(err) {
             UI.toast('数据库初始化失败: ' + err.message, 'error');
         });

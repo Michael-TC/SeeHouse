@@ -88,6 +88,76 @@
     mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 8px), transparent 100%);
 }
 
+.house-batch-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-md);
+    padding: var(--spacing-sm) var(--spacing-md);
+    margin-bottom: var(--spacing-sm);
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    flex-shrink: 0;
+}
+
+.house-batch-all-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+}
+
+.house-batch-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-md);
+}
+
+.house-batch-cancel {
+    border: none;
+    background: none;
+    color: var(--text-secondary);
+    font-size: var(--font-sm);
+    cursor: pointer;
+    padding: 4px 0;
+}
+
+.house-batch-del {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border: none;
+    background: none;
+    color: var(--danger-color);
+    font-size: var(--font-sm);
+    cursor: pointer;
+    padding: 4px 0;
+    transition: opacity 0.15s;
+}
+
+.house-batch-del:disabled {
+    color: var(--text-tertiary);
+    opacity: 0.5;
+    cursor: default;
+}
+
+
+.house-card--selectable {
+    cursor: default;
+}
+
+.house-card-cb {
+    align-self: center;
+    margin-right: var(--spacing-sm);
+}
+
+.house-card--selected {
+    background: var(--bg-secondary);
+}
+
 .house-card {
     display: flex;
     flex-direction: column;

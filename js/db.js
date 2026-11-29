@@ -247,12 +247,87 @@ var DB = (function() {
         return deleteRaw('photos', id);
     }
 
+    function blobToArrayBuffer(blob) {
+        if (blob.arrayBuffer) return blob.arrayBuffer();
+        return new Promise(function(resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function() { resolve(reader.result); };
+            reader.onerror = function() { reject(reader.error || new Error('视频读取失败')); };
+            reader.readAsArrayBuffer(blob);
+        });
+    }
+
+    function videoRecordToBlob(v) {
+        if (v.buffer) {
+            try {
+                return Promise.resolve(new Blob([v.buffer], { type: v.type || 'video/mp4' }));
+            } catch(e) {
+                return Promise.resolve(null);
+            }
+        }
+        if (v.blob && v.blob.size > 0) {
+            return Promise.resolve(v.blob);
+        }
+        return Promise.resolve(null);
+    }
+
+    function toVideoRecord(v, blob) {
+        return {
+            id: v.id,
+            houseId: v.houseId,
+            name: v.name || '视频',
+            size: v.size || (blob ? blob.size : 0),
+            duration: v.duration || 0,
+            type: v.type || 'video/mp4',
+            thumb: v.thumb || '',
+            createdAt: v.createdAt || Date.now(),
+            blob: blob
+        };
+    }
+
     function addVideo(video) {
-        return putRaw('videos', video).then(function() { return video; });
+        var record = {
+            id: video.id,
+            houseId: video.houseId,
+            name: video.name || '视频',
+            size: video.size || 0,
+            duration: video.duration || 0,
+            type: video.type || 'video/mp4',
+            thumb: video.thumb || '',
+            createdAt: video.createdAt || Date.now()
+        };
+        var src = video.file || video.blob;
+        var ready;
+        if (src && src.arrayBuffer) {
+            ready = blobToArrayBuffer(src).then(function(buf) {
+                record.buffer = buf;
+                record.size = buf.byteLength || record.size;
+                return record;
+            });
+        } else if (video.buffer) {
+            record.buffer = video.buffer;
+            ready = Promise.resolve(record);
+        } else {
+            ready = Promise.resolve(record);
+        }
+        return ready.then(function(rec) {
+            return putRaw('videos', rec).then(function() { return rec; });
+        });
     }
 
     function getVideosByHouse(houseId) {
-        return getVideosByHouseRaw(houseId);
+        return getVideosByHouseRaw(houseId).then(function(list) {
+            return (list || []).map(function(v) {
+                return toVideoRecord(v, null);
+            });
+        });
+    }
+
+    function getVideoBlob(id) {
+        return getRaw('videos', id).then(function(v) {
+            if (!v) return null;
+            return videoRecordToBlob(v);
+        });
     }
 
     function deleteVideo(id) {
@@ -396,13 +471,15 @@ var DB = (function() {
                         base.data = v.data;
                         return Promise.resolve(base);
                     }
-                    if (!v.blob) {
-                        base.data = '';
-                        return Promise.resolve(base);
-                    }
-                    return blobToDataUrl(v.blob).then(function(url) {
-                        base.data = url;
-                        return base;
+                    return videoRecordToBlob(v).then(function(blob) {
+                        if (!blob) {
+                            base.data = '';
+                            return base;
+                        }
+                        return blobToDataUrl(blob).then(function(url) {
+                            base.data = url;
+                            return base;
+                        });
                     });
                 })).then(function(videoList) {
                     return {
@@ -467,8 +544,9 @@ var DB = (function() {
                     }
                     var v = cur.value || {};
                     count++;
-                    if (v.size) bytes += v.size;
+                    if (v.buffer && v.buffer.byteLength) bytes += v.buffer.byteLength;
                     else if (v.blob && v.blob.size) bytes += v.blob.size;
+                    else if (v.size) bytes += v.size;
                     if (v.thumb) bytes += textBytes(v.thumb);
                     cur['continue']();
                 };
@@ -477,6 +555,33 @@ var DB = (function() {
                 };
             });
         });
+    }
+
+    function migrateVideoBlobs() {
+        return getAllRaw('videos').then(function(list) {
+            var jobs = [];
+            (list || []).forEach(function(v) {
+                if (!v || v.buffer) return;
+                if (!v.blob || !v.blob.size) return;
+                var rec = {
+                    id: v.id,
+                    houseId: v.houseId,
+                    name: v.name || '视频',
+                    size: v.size || 0,
+                    duration: v.duration || 0,
+                    type: v.type || 'video/mp4',
+                    thumb: v.thumb || '',
+                    createdAt: v.createdAt || Date.now()
+                };
+                jobs.push(blobToArrayBuffer(v.blob).then(function(buf) {
+                    rec.buffer = buf;
+                    rec.size = buf.byteLength || rec.size;
+                    return putRaw('videos', rec);
+                }).catch(function() {}));
+            });
+            if (jobs.length === 0) return;
+            return Promise.all(jobs);
+        }).catch(function() {});
     }
 
     function getStorageUsage() {
@@ -577,11 +682,12 @@ var DB = (function() {
         };
         if (v.data) {
             return dataUrlToBlob(v.data).then(function(blob) {
-                base.blob = blob;
-                base.size = blob ? blob.size : base.size;
-                return base;
+                return blobToArrayBuffer(blob).then(function(buf) {
+                    base.buffer = buf;
+                    base.size = buf.byteLength || base.size;
+                    return base;
+                });
             }).catch(function() {
-                base.blob = null;
                 return base;
             });
         }
@@ -628,6 +734,7 @@ var DB = (function() {
         getAllPhotos: getAllPhotos,
         addVideo: addVideo,
         getVideosByHouse: getVideosByHouse,
+        getVideoBlob: getVideoBlob,
         deleteVideo: deleteVideo,
         getSetting: getSetting,
         setSetting: setSetting,
@@ -638,6 +745,7 @@ var DB = (function() {
         exportAll: exportAll,
         importAll: importAll,
         getStorageUsage: getStorageUsage,
+        migrateVideoBlobs: migrateVideoBlobs,
         clearAll: clearAll,
         getLegacyInfo: getLegacyInfo,
         clearLegacy: clearLegacy

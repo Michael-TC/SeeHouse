@@ -48,12 +48,20 @@
                                 <button class="sort-option" data-sort="rating">按评分倒序</button>
                             </div>
                         </div>
+                        <button id="btn-house-batch" class="icon-btn" title="批量管理"><i class="ri-checkbox-multiple-line"></i></button>
                         <button id="btn-house-new" class="icon-btn" title="新建房源"><i class="ri-add-line"></i></button>
                     </div>
                 </div>
                 <div class="page-content">
                     <div class="history-search-bar">
                         <input type="text" id="input-home-search" class="form-input" placeholder="搜索房源...">
+                    </div>
+                    <div id="house-batch-bar" class="house-batch-bar hidden">
+                        <label class="house-batch-all-wrap"><input type="checkbox" id="house-batch-all" class="checklist-all-cb"> 全选</label>
+                        <div class="house-batch-actions">
+                            <button id="btn-house-batch-cancel" class="house-batch-cancel" type="button">取消</button>
+                            <button id="btn-house-batch-del" class="house-batch-del" type="button" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                        </div>
                     </div>
                     <div id="house-list" class="house-list"></div>
                 </div>
