@@ -79,6 +79,11 @@
     color: var(--text-secondary);
 }
 
+#storage-usage-desc {
+    white-space: pre-line;
+    line-height: 1.5;
+}
+
 .theme-selector {
     display: flex;
     gap: var(--spacing-sm);

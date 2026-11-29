@@ -257,6 +257,12 @@
                         <div class="settings-section-title">数据管理</div>
                         <div class="settings-item">
                             <div class="settings-item-left">
+                                <div class="settings-item-label">存储空间</div>
+                                <div class="settings-item-desc" id="storage-usage-desc">正在统计…</div>
+                            </div>
+                        </div>
+                        <div class="settings-item">
+                            <div class="settings-item-left">
                                 <div class="settings-item-label">导出数据</div>
                                 <div class="settings-item-desc">将房源、照片、笔记与设置导出为JSON备份</div>
                             </div>
@@ -333,6 +339,16 @@
                     </div>
 
                     <div class="house-section">
+                        <div class="house-section-title">视频</div>
+                        <div class="house-photo-actions">
+                            <button id="btn-video-record" class="btn btn-primary btn-sm"><i class="ri-vidicon-line"></i> 拍摄视频</button>
+                            <button id="btn-video-gallery" class="btn btn-secondary btn-sm"><i class="ri-film-line"></i> 从相册</button>
+                            <input type="file" id="input-video-capture" accept="video/*" capture="environment" style="display:none;">
+                            <input type="file" id="input-video-gallery" accept="video/*" multiple style="display:none;">
+                        </div>
+                        <div id="house-videos" class="house-videos"></div>
+                    </div>
+                    <div class="house-section">
                         <div class="house-section-title">照片</div>
                         <div class="house-photo-actions">
                             <button id="btn-photo-camera" class="btn btn-primary btn-sm"><i class="ri-camera-line"></i> 拍照</button>
@@ -342,6 +358,7 @@
                         </div>
                         <div id="house-photos" class="house-photos"></div>
                     </div>
+
 
                     <div class="house-section">
                         <div class="house-section-title">
@@ -436,6 +453,11 @@
     <div id="photo-viewer" class="photo-viewer hidden">
         <img id="photo-viewer-img" class="photo-viewer-img" alt="">
         <button id="photo-viewer-close" class="photo-viewer-close" title="关闭"><i class="ri-close-line"></i></button>
+    </div>
+
+    <div id="video-viewer" class="photo-viewer hidden">
+        <video id="video-viewer-el" class="video-viewer-el" controls playsinline webkit-playsinline></video>
+        <button id="video-viewer-close" class="photo-viewer-close" title="关闭"><i class="ri-close-line"></i></button>
     </div>
 
     <div id="confirm-modal" class="modal-overlay hidden">

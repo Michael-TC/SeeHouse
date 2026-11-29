@@ -1,7 +1,7 @@
 var DB = (function() {
     var DB_NAME = 'seehouse';
-    var DB_VERSION = 2;
-    var STORES = ['houses', 'photos', 'notes', 'settings'];
+    var DB_VERSION = 3;
+    var STORES = ['houses', 'photos', 'videos', 'notes', 'settings'];
     var _db = null;
 
     function open() {
@@ -29,6 +29,15 @@ var DB = (function() {
                 }
                 if (!photoStore.indexNames.contains('houseId')) {
                     photoStore.createIndex('houseId', 'houseId', { unique: false });
+                }
+                var videoStore;
+                if (!db.objectStoreNames.contains('videos')) {
+                    videoStore = db.createObjectStore('videos', { keyPath: 'id' });
+                } else {
+                    videoStore = req.transaction.objectStore('videos');
+                }
+                if (!videoStore.indexNames.contains('houseId')) {
+                    videoStore.createIndex('houseId', 'houseId', { unique: false });
                 }
                 if (!db.objectStoreNames.contains('notes')) {
                     db.createObjectStore('notes', { keyPath: 'id' });
@@ -169,11 +178,30 @@ var DB = (function() {
         });
     }
 
+    function getVideosByHouseRaw(houseId) {
+        return open().then(function(db) {
+            return new Promise(function(resolve, reject) {
+                var t = db.transaction('videos', 'readonly');
+                var req = t.objectStore('videos').index('houseId').getAll(houseId);
+                req.onsuccess = function() {
+                    resolve(req.result || []);
+                };
+                req.onerror = function() {
+                    reject(req.error || new Error('视频查询失败'));
+                };
+            });
+        });
+    }
+
     function deleteHouse(id) {
-        return getPhotosByHouseRaw(id).then(function(photos) {
-            return Promise.all(photos.map(function(p) {
-                return deleteRaw('photos', p.id);
-            }));
+        return Promise.all([
+            getPhotosByHouseRaw(id),
+            getVideosByHouseRaw(id)
+        ]).then(function(res) {
+            var jobs = [];
+            res[0].forEach(function(p) { jobs.push(deleteRaw('photos', p.id)); });
+            res[1].forEach(function(v) { jobs.push(deleteRaw('videos', v.id)); });
+            return Promise.all(jobs);
         }).then(function() {
             return deleteRaw('houses', id);
         });
@@ -217,6 +245,18 @@ var DB = (function() {
 
     function deletePhoto(id) {
         return deleteRaw('photos', id);
+    }
+
+    function addVideo(video) {
+        return putRaw('videos', video).then(function() { return video; });
+    }
+
+    function getVideosByHouse(houseId) {
+        return getVideosByHouseRaw(houseId);
+    }
+
+    function deleteVideo(id) {
+        return deleteRaw('videos', id);
     }
 
     function getSetting(key) {
@@ -276,10 +316,34 @@ var DB = (function() {
         });
     }
 
+    function dataUrlToBlob(dataUrl) {
+        return new Promise(function(resolve, reject) {
+            try {
+                var parts = String(dataUrl).split(',');
+                var meta = parts[0] || '';
+                var isBase64 = meta.indexOf('base64') !== -1;
+                var body = parts.slice(1).join(',');
+                var mime = (meta.match(/data:([^;]+)/) || [])[1] || 'video/mp4';
+                if (isBase64) {
+                    var bin = atob(body);
+                    var len = bin.length;
+                    var arr = new Uint8Array(len);
+                    for (var i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+                    resolve(new Blob([arr], { type: mime }));
+                } else {
+                    resolve(new Blob([decodeURIComponent(body)], { type: mime }));
+                }
+            } catch(e) {
+                reject(e);
+            }
+        });
+    }
+
     function exportAll() {
         return Promise.all([
             getAllHouses(),
             getAllRaw('photos'),
+            getAllRaw('videos'),
             getAllNotes(),
             getAllSettings()
         ]).then(function(res) {
@@ -316,13 +380,40 @@ var DB = (function() {
                     };
                 });
             })).then(function(list) {
-                return {
-                    houses: res[0],
-                    photos: list,
-                    notes: res[2],
-                    settings: res[3],
-                    exportedAt: Date.now()
-                };
+                var videos = res[2] || [];
+                return Promise.all(videos.map(function(v) {
+                    var base = {
+                        id: v.id,
+                        houseId: v.houseId,
+                        name: v.name,
+                        size: v.size,
+                        duration: v.duration,
+                        type: v.type,
+                        thumb: v.thumb,
+                        createdAt: v.createdAt
+                    };
+                    if (v.data) {
+                        base.data = v.data;
+                        return Promise.resolve(base);
+                    }
+                    if (!v.blob) {
+                        base.data = '';
+                        return Promise.resolve(base);
+                    }
+                    return blobToDataUrl(v.blob).then(function(url) {
+                        base.data = url;
+                        return base;
+                    });
+                })).then(function(videoList) {
+                    return {
+                        houses: res[0],
+                        photos: list,
+                        videos: videoList,
+                        notes: res[3],
+                        settings: res[4],
+                        exportedAt: Date.now()
+                    };
+                });
             });
         });
     }
@@ -351,6 +442,92 @@ var DB = (function() {
             });
         }
         return Promise.reject(new Error('照片数据缺失: ' + (p.id || '未知')));
+    }
+
+    function textBytes(str) {
+        if (!str) return 0;
+        try {
+            if (window.TextEncoder) return new TextEncoder().encode(str).length;
+        } catch(e) {}
+        return str.length;
+    }
+
+    function getVideoStats() {
+        return open().then(function(db) {
+            return new Promise(function(resolve, reject) {
+                var count = 0;
+                var bytes = 0;
+                var t = db.transaction('videos', 'readonly');
+                var req = t.objectStore('videos').openCursor();
+                req.onsuccess = function() {
+                    var cur = req.result;
+                    if (!cur) {
+                        resolve({ count: count, bytes: bytes });
+                        return;
+                    }
+                    var v = cur.value || {};
+                    count++;
+                    if (v.size) bytes += v.size;
+                    else if (v.blob && v.blob.size) bytes += v.blob.size;
+                    if (v.thumb) bytes += textBytes(v.thumb);
+                    cur['continue']();
+                };
+                req.onerror = function() {
+                    reject(req.error || new Error('视频统计失败'));
+                };
+            });
+        });
+    }
+
+    function getStorageUsage() {
+        return Promise.all([
+            getAllHouses(),
+            getAllRaw('photos'),
+            getAllNotes(),
+            getAllSettings(),
+            getVideoStats()
+        ]).then(function(res) {
+            var houses = res[0] || [];
+            var photos = res[1] || [];
+            var notes = res[2] || [];
+            var settings = res[3] || {};
+            var videoStats = res[4] || { count: 0, bytes: 0 };
+            var houseBytes = textBytes(JSON.stringify(houses));
+            var noteBytes = textBytes(JSON.stringify(notes));
+            var settingBytes = textBytes(JSON.stringify(settings));
+            var photoBytes = 0;
+            photos.forEach(function(p) {
+                if (p.data) photoBytes += textBytes(p.data);
+                else if (p.blob && p.blob.size) photoBytes += p.blob.size;
+            });
+            var videoBytes = videoStats.bytes || 0;
+            var detail = {
+                houses: houseBytes,
+                photos: photoBytes,
+                videos: videoBytes,
+                notes: noteBytes,
+                settings: settingBytes,
+                photoCount: photos.length,
+                videoCount: videoStats.count || 0,
+                houseCount: houses.length,
+                noteCount: notes.length
+            };
+            var total = houseBytes + photoBytes + videoBytes + noteBytes + settingBytes;
+            var estimate = null;
+            if (navigator.storage && navigator.storage.estimate) {
+                estimate = navigator.storage.estimate().catch(function() { return null; });
+            } else {
+                estimate = Promise.resolve(null);
+            }
+            return estimate.then(function(est) {
+                return {
+                    total: total,
+                    detail: detail,
+                    quota: est && est.quota ? est.quota : null,
+                    usage: est && est.usage ? est.usage : null
+                };
+            });
+        });
     }
 
     function clearAll() {
@@ -387,9 +564,37 @@ var DB = (function() {
         return Promise.resolve(removed);
     }
 
+    function normalizeVideo(v) {
+        var base = {
+            id: v.id,
+            houseId: v.houseId,
+            name: v.name || '视频',
+            size: v.size || 0,
+            duration: v.duration || 0,
+            type: v.type || 'video/mp4',
+            thumb: v.thumb || '',
+            createdAt: v.createdAt || Date.now()
+        };
+        if (v.data) {
+            return dataUrlToBlob(v.data).then(function(blob) {
+                base.blob = blob;
+                base.size = blob ? blob.size : base.size;
+                return base;
+            }).catch(function() {
+                base.blob = null;
+                return base;
+            });
+        }
+        return Promise.resolve(base);
+    }
+
     function importAll(data) {
         var photos = data.photos || [];
-        return Promise.all(photos.map(normalizePhoto)).then(function(normalized) {
+        var videos = data.videos || [];
+        return Promise.all([
+            Promise.all(photos.map(normalizePhoto)),
+            Promise.all(videos.map(normalizeVideo))
+        ]).then(function(res) {
             return clearAll().then(function() {
                 var jobs = [];
                 (data.houses || []).forEach(function(h) { jobs.push(putRaw('houses', h)); });
@@ -398,8 +603,11 @@ var DB = (function() {
                 Object.keys(settings).forEach(function(k) {
                     jobs.push(putRaw('settings', settings[k], k));
                 });
-                normalized.forEach(function(np) {
+                res[0].forEach(function(np) {
                     jobs.push(putRaw('photos', np));
+                });
+                res[1].forEach(function(nv) {
+                    jobs.push(putRaw('videos', nv));
                 });
                 return Promise.all(jobs);
             });
@@ -418,6 +626,9 @@ var DB = (function() {
         getFirstPhotoByHouse: getFirstPhotoByHouse,
         deletePhoto: deletePhoto,
         getAllPhotos: getAllPhotos,
+        addVideo: addVideo,
+        getVideosByHouse: getVideosByHouse,
+        deleteVideo: deleteVideo,
         getSetting: getSetting,
         setSetting: setSetting,
         getAllNotes: getAllNotes,
@@ -426,6 +637,7 @@ var DB = (function() {
         deleteNote: deleteNote,
         exportAll: exportAll,
         importAll: importAll,
+        getStorageUsage: getStorageUsage,
         clearAll: clearAll,
         getLegacyInfo: getLegacyInfo,
         clearLegacy: clearLegacy

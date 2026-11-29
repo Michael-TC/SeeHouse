@@ -6,6 +6,8 @@
     var defaultRatings = ['采光', '噪音', '通勤', '装修', '户型'];
     var defaultChecklist = ['采光通风', '南北通透', '电梯情况', '周边配套', '交通便利', '房屋装修', '墙面地面', '水电设施'];
     var detailedChecklist = ['产权情况', '抵押查封', '物业费用', '噪音情况', '停车位', '周边规划', '房屋年限', '邻里环境'];
+    var MAX_VIDEO_MB = 100;
+    var MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1024 * 1024;
     var isBasicEditing = false;
     var BASIC_FIELDS = [
         { key: 'name', label: '名称', placeholder: '请输入小区或房源名称' },
@@ -288,6 +290,7 @@
                     items = (items || []).filter(function(it) { return ids.indexOf(it.id) === -1; });
                     DB.setSetting(conf.settingKey, items);
                     renderer(items);
+                    refreshHouseDetailSections();
                 });
             });
         };
@@ -311,6 +314,7 @@
                 DB.setSetting(conf.settingKey, items);
                 input.value = '';
                 renderer(items);
+                refreshHouseDetailSections();
                 UI.toast('已添加 ' + lines.length + ' 项', 'success');
             });
         };
@@ -330,6 +334,7 @@
                 DB.setSetting(conf.settingKey, items);
                 input.value = '';
                 renderer(items);
+                refreshHouseDetailSections();
             });
         };
         input.addEventListener('keydown', function(e) {
@@ -365,29 +370,15 @@
         var textSpan = document.createElement('span');
         textSpan.className = 'checklist-item-text';
         textSpan.textContent = item.name;
-        textSpan.ondblclick = function() {
-            var input = document.createElement('input');
-            input.type = 'text';
-            input.className = 'checklist-edit-input';
-            input.value = item.name;
-            row.insertBefore(input, textSpan);
-            textSpan.style.display = 'none';
-            input.focus();
-            input.select();
-            function finish() {
-                item.name = input.value.trim() || item.name;
-                textSpan.textContent = item.name;
-                textSpan.style.display = '';
-                input.remove();
-                DB.setSetting('defaultRatings', items);
-            }
-            input.onblur = finish;
-            input.onkeydown = function(e) {
-                if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
-                else if (e.key === 'Escape') { input.value = item.name; input.blur(); }
-            };
-        };
+        textSpan.ondblclick = function() { startEditRating(textSpan, item, items); };
         row.appendChild(textSpan);
+
+        var editBtn = document.createElement('button');
+        editBtn.className = 'checklist-del';
+        editBtn.innerHTML = '<i class="ri-edit-line"></i>';
+        editBtn.title = '编辑';
+        editBtn.onclick = function() { startEditRating(textSpan, item, items); };
+        row.appendChild(editBtn);
 
         var delBtn = document.createElement('button');
         delBtn.className = 'checklist-del';
@@ -396,8 +387,10 @@
         delBtn.onclick = function() {
             UI.confirm('删除', '确定删除「' + item.name + '」？所有房源的该项评分都会同步删除。', function() {
                 var next = items.filter(function(i) { return i.id !== item.id; });
-                DB.setSetting('defaultRatings', next);
-                renderRatingTemplate(next);
+                DB.setSetting('defaultRatings', next).then(function() {
+                    renderRatingTemplate(next);
+                    refreshHouseDetailSections();
+                });
             });
         };
         row.appendChild(delBtn);
@@ -428,6 +421,7 @@
                         items = (items || []).filter(function(it) { return ids.indexOf(it.id) === -1; });
                         DB.setSetting('defaultRatings', items);
                         renderRatingTemplate(items);
+                        refreshHouseDetailSections();
                     });
                 });
             };
@@ -449,6 +443,7 @@
                     DB.setSetting('defaultRatings', items);
                     pasteInput.value = '';
                     renderRatingTemplate(items);
+                    refreshHouseDetailSections();
                     UI.toast('已添加 ' + lines.length + ' 项', 'success');
                 });
             };
@@ -466,6 +461,7 @@
                     DB.setSetting('defaultRatings', items);
                     addInput.value = '';
                     renderRatingTemplate(items);
+                    refreshHouseDetailSections();
                 });
             };
             addInput.addEventListener('keydown', function(e) {
@@ -525,6 +521,13 @@
         }
 
         if (isTemplate) {
+            var editBtn = document.createElement('button');
+            editBtn.className = 'checklist-del';
+            editBtn.innerHTML = '<i class="ri-edit-line"></i>';
+            editBtn.title = '编辑';
+            editBtn.onclick = function() { startEditText(textSpan, item, conf); };
+            row.appendChild(editBtn);
+
             var delBtn = document.createElement('button');
             delBtn.className = 'checklist-del';
             delBtn.innerHTML = '<i class="ri-delete-bin-line"></i>';
@@ -535,6 +538,7 @@
                         items = (items || []).filter(function(i) { return i.id !== item.id; });
                         DB.setSetting(conf.settingKey, items);
                         renderer(items);
+                        refreshHouseDetailSections();
                     });
                 });
             };
@@ -586,29 +590,95 @@
             : '<span class="state-dot state-dot--empty"></span>';
     }
 
+    function isHouseDetailOpen() {
+        var el = document.getElementById('page-house-detail');
+        return !!currentHouseId && !!el && el.classList.contains('active');
+    }
+
+    function refreshHouseDetailSections() {
+        if (!isHouseDetailOpen()) return;
+        renderHouseRatings();
+        renderHouseChecklist();
+    }
+
     function startEditText(span, item, conf) {
         conf = conf || CHECKLIST_CONF.basic;
+        var parent = span.parentNode;
+        if (!parent || parent.querySelector('.checklist-edit-input')) return;
         var input = document.createElement('input');
         input.type = 'text';
         input.className = 'checklist-edit-input';
         input.value = item.text;
-        span.parentNode.insertBefore(input, span);
+        parent.insertBefore(input, span);
         span.style.display = 'none';
         input.focus();
         input.select();
-        function finish() {
-            item.text = input.value.trim() || item.text;
+        var finished = false;
+        function finish(save) {
+            if (finished) return;
+            finished = true;
+            var next = input.value.trim();
             span.textContent = item.text;
             span.style.display = '';
             input.remove();
+            if (!save || !next || next === item.text) return;
+            item.text = next;
+            span.textContent = next;
+            var updated = null;
             DB.getSetting(conf.settingKey).then(function(items) {
-                DB.setSetting(conf.settingKey, items);
+                items = items || [];
+                items.forEach(function(it) { if (it.id === item.id) it.text = next; });
+                updated = items;
+                return DB.setSetting(conf.settingKey, items);
+            }).then(function() {
+                var renderer = getChecklistRenderer(conf.settingKey);
+                renderer(updated || []);
+                refreshHouseDetailSections();
+                UI.toast('已保存', 'success');
+            }).catch(function() {
+                UI.toast('保存失败', 'error');
             });
         }
-        input.onblur = finish;
+        input.onblur = function() { finish(true); };
         input.onkeydown = function(e) {
-            if (e.key === 'Enter') input.blur();
-            else if (e.key === 'Escape') { input.value = item.text; input.blur(); }
+            if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+            else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        };
+    }
+
+    function startEditRating(span, item, items) {
+        var parent = span.parentNode;
+        if (!parent || parent.querySelector('.checklist-edit-input')) return;
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'checklist-edit-input';
+        input.value = item.name;
+        parent.insertBefore(input, span);
+        span.style.display = 'none';
+        input.focus();
+        input.select();
+        var finished = false;
+        function finish(save) {
+            if (finished) return;
+            finished = true;
+            var next = input.value.trim();
+            span.textContent = item.name;
+            span.style.display = '';
+            input.remove();
+            if (!save || !next || next === item.name) return;
+            item.name = next;
+            span.textContent = next;
+            DB.setSetting('defaultRatings', items).then(function() {
+                refreshHouseDetailSections();
+                UI.toast('已保存', 'success');
+            }).catch(function() {
+                UI.toast('保存失败', 'error');
+            });
+        }
+        input.onblur = function() { finish(true); };
+        input.onkeydown = function(e) {
+            if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+            else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
         };
     }
 
@@ -621,6 +691,7 @@
     function openHouseDetail(id) {
         var listEl = document.getElementById('house-list');
         if (listEl) savedListScrollTop = listEl.scrollTop;
+        closeVideoViewer();
         currentHouseId = id;
         isEditMode = false;
         isBasicEditing = false;
@@ -669,6 +740,7 @@
             var statusEl = document.getElementById('input-house-status');
             if (statusEl) statusEl.value = h.status || '';
 
+            renderHouseVideos();
             renderHousePhotos();
             renderHouseRatings();
             renderHouseChecklist();
@@ -737,6 +809,190 @@
                 };
                 container.appendChild(item);
             });
+        });
+    }
+
+    var currentVideoUrl = null;
+
+    function releaseVideoUrl() {
+        if (!currentVideoUrl) return;
+        try { URL.revokeObjectURL(currentVideoUrl); } catch(e) {}
+        currentVideoUrl = null;
+    }
+
+    function formatDuration(sec) {
+        sec = Math.round(sec || 0);
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+    }
+
+    function openVideoViewer(v) {
+        var viewer = document.getElementById('video-viewer');
+        var el = document.getElementById('video-viewer-el');
+        var closeBtn = document.getElementById('video-viewer-close');
+        if (!viewer || !el) return;
+        if (!v || !v.blob) { UI.toast('视频数据丢失', 'error'); return; }
+        releaseVideoUrl();
+        currentVideoUrl = URL.createObjectURL(v.blob);
+        el.src = currentVideoUrl;
+        viewer.classList.remove('hidden');
+        el.play().catch(function() {});
+        closeBtn.onclick = function(e) {
+            e.stopPropagation();
+            closeVideoViewer();
+        };
+        viewer.onclick = function(e) {
+            if (e.target === viewer) closeVideoViewer();
+        };
+        document.removeEventListener('keydown', handleVideoViewerKey);
+        document.addEventListener('keydown', handleVideoViewerKey);
+    }
+
+    function handleVideoViewerKey(e) {
+        if (e.key === 'Escape') closeVideoViewer();
+    }
+
+    function closeVideoViewer() {
+        var viewer = document.getElementById('video-viewer');
+        var el = document.getElementById('video-viewer-el');
+        if (!viewer) return;
+        viewer.classList.add('hidden');
+        if (el) {
+            try { el.pause(); } catch(e) {}
+            el.removeAttribute('src');
+            el.load();
+        }
+        releaseVideoUrl();
+        document.removeEventListener('keydown', handleVideoViewerKey);
+    }
+
+    function renderHouseVideos() {
+        if (!currentHouseId) return;
+        DB.getVideosByHouse(currentHouseId).then(function(videos) {
+            var container = document.getElementById('house-videos');
+            if (!container) return;
+            container.innerHTML = '';
+            if (videos.length === 0) {
+                container.innerHTML = '<div class="house-photo-empty">还没有视频</div>';
+                return;
+            }
+            videos.forEach(function(v) {
+                var item = document.createElement('div');
+                item.className = 'house-video-item';
+                var thumbSrc = v.thumb || '';
+                var inner = thumbSrc
+                    ? '<img src="' + thumbSrc + '" alt="">'
+                    : '<div class="house-video-fallback"><i class="ri-vidicon-line"></i></div>';
+                item.innerHTML = inner +
+                    '<span class="house-video-duration">' + formatDuration(v.duration) + '</span>' +
+                    '<span class="house-video-play"><i class="ri-play-fill"></i></span>' +
+                    '<button class="house-photo-del"><i class="ri-close-line"></i></button>';
+                item.onclick = function() { openVideoViewer(v); };
+                item.querySelector('.house-photo-del').onclick = function(e) {
+                    e.stopPropagation();
+                    UI.confirm('删除视频', '确定删除这段视频？', function() {
+                        DB.deleteVideo(v.id).then(function() {
+                            renderHouseVideos();
+                            UI.toast('已删除', 'success');
+                        });
+                    });
+                };
+                container.appendChild(item);
+            });
+        });
+    }
+
+    function extractVideoThumb(file) {
+        return new Promise(function(resolve) {
+            var url = URL.createObjectURL(file);
+            var video = document.createElement('video');
+            var done = false;
+            function finish(result) {
+                if (done) return;
+                done = true;
+                try { URL.revokeObjectURL(url); } catch(e) {}
+                resolve(result);
+            }
+            var timer = setTimeout(function() { finish({ thumb: '', duration: video.duration || 0 }); }, 3000);
+            video.preload = 'metadata';
+            video.muted = true;
+            video.playsInline = true;
+            video.onloadedmetadata = function() {
+                var duration = video.duration || 0;
+                var seekTo = Math.min(0.2, duration > 0 ? duration / 2 : 0);
+                if (!seekTo) {
+                    clearTimeout(timer);
+                    finish({ thumb: '', duration: duration });
+                    return;
+                }
+                try {
+                    video.currentTime = seekTo;
+                } catch(e) {
+                    clearTimeout(timer);
+                    finish({ thumb: '', duration: duration });
+                }
+            };
+            video.onseeked = function() {
+                var w = video.videoWidth || 0;
+                var h = video.videoHeight || 0;
+                var thumb = '';
+                if (w && h) {
+                    var ratio = Math.min(320 / w, 320 / h, 1);
+                    var canvas = document.createElement('canvas');
+                    canvas.width = Math.round(w * ratio);
+                    canvas.height = Math.round(h * ratio);
+                    var ctx = canvas.getContext('2d');
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    try {
+                        thumb = canvas.toDataURL('image/jpeg', 0.7);
+                    } catch(e) { thumb = ''; }
+                }
+                clearTimeout(timer);
+                finish({ thumb: thumb, duration: video.duration || 0 });
+            };
+            video.onerror = function() {
+                clearTimeout(timer);
+                finish({ thumb: '', duration: 0 });
+            };
+            video.src = url;
+        });
+    }
+
+    function handleVideoFiles(files) {
+        if (!currentHouseId) {
+            UI.toast('请先打开房源', 'error');
+            return;
+        }
+        var jobs = [];
+        for (var i = 0; i < files.length; i++) {
+            (function(file) {
+                if (file.size > MAX_VIDEO_BYTES) {
+                    UI.toast('「' + file.name + '」超过 ' + MAX_VIDEO_MB + ' MB，已跳过', 'error');
+                    return;
+                }
+                jobs.push(extractVideoThumb(file).then(function(meta) {
+                    return DB.addVideo({
+                        id: UI.genId('v_'),
+                        houseId: currentHouseId,
+                        name: file.name || '视频',
+                        size: file.size,
+                        duration: meta.duration,
+                        type: file.type || 'video/mp4',
+                        thumb: meta.thumb,
+                        blob: file,
+                        createdAt: Date.now()
+                    });
+                }));
+            })(files[i]);
+        }
+        if (jobs.length === 0) return;
+        UI.toast('正在保存视频…', 'info');
+        Promise.all(jobs).then(function() {
+            UI.toast('视频已添加', 'success');
+            renderHouseVideos();
+        }).catch(function(err) {
+            UI.toast(err.message || '视频保存失败', 'error');
         });
     }
 
@@ -1124,6 +1380,7 @@
                     });
                 }
                 if (btn.dataset.page === 'notes') renderNoteList();
+                if (btn.dataset.page === 'settings') updateStorageDesc();
             };
         });
 
@@ -1156,6 +1413,8 @@
         document.getElementById('btn-house-new').onclick = openNewHouse;
         bindHouseSortMenu();
         document.getElementById('btn-house-detail-back').onclick = function() {
+            closeVideoViewer();
+            closePhotoViewer();
             saveHouseDetailNotes();
             showNav();
             UI.showPage('page-home');
@@ -1235,6 +1494,31 @@
             e.target.value = '';
         };
 
+        var videoCaptureInput = document.getElementById('input-video-capture');
+        var videoGalleryInput = document.getElementById('input-video-gallery');
+        var btnVideoRecord = document.getElementById('btn-video-record');
+        var btnVideoGallery = document.getElementById('btn-video-gallery');
+        if (btnVideoRecord && videoCaptureInput) {
+            btnVideoRecord.onclick = function() {
+                videoCaptureInput.value = '';
+                videoCaptureInput.click();
+            };
+            videoCaptureInput.onchange = function(e) {
+                if (e.target.files.length > 0) handleVideoFiles(e.target.files);
+                e.target.value = '';
+            };
+        }
+        if (btnVideoGallery && videoGalleryInput) {
+            btnVideoGallery.onclick = function() {
+                videoGalleryInput.value = '';
+                videoGalleryInput.click();
+            };
+            videoGalleryInput.onchange = function(e) {
+                if (e.target.files.length > 0) handleVideoFiles(e.target.files);
+                e.target.value = '';
+            };
+        }
+
         document.querySelectorAll('.sub-tab').forEach(function(btn) {
             btn.onclick = function() {
                 var clTab = btn.dataset.clTab;
@@ -1313,8 +1597,10 @@
                     return;
                 }
                 var photoCount = (data.photos || []).length;
-                UI.confirm('导入数据', '将覆盖当前全部数据（房源、照片、笔记、设置），并导入 ' +
-                    data.houses.length + ' 个房源、' + photoCount + ' 张照片。此操作不可撤销，确定继续？', function() {
+                var videoCount = (data.videos || []).length;
+                var extra = videoCount ? '、' + videoCount + ' 段视频' : '';
+                UI.confirm('导入数据', '将覆盖当前全部数据（房源、视频、照片、笔记、设置），并导入 ' +
+                    data.houses.length + ' 个房源、' + photoCount + ' 张照片' + extra + '。此操作不可撤销，确定继续？', function() {
                     UI.toast('正在导入…', 'info');
                     DB.importAll(data).then(function() {
                         UI.toast('导入成功', 'success');
@@ -1328,6 +1614,7 @@
                             });
                         });
                         renderHouseList();
+                        updateStorageDesc();
                     }).catch(function(err) {
                         UI.toast('导入失败: ' + err.message, 'error');
                     });
@@ -1344,6 +1631,8 @@
                         UI.applyTheme('light');
                         loadSettings();
                         renderHouseList();
+                        updateStorageDesc();
+                        updateLegacyDesc();
                     }).catch(function(err) {
                         UI.toast('清除失败: ' + err.message, 'error');
                     });
@@ -1368,7 +1657,40 @@
             });
         };
         updateLegacyDesc();
+        updateStorageDesc();
         bindCacheClear();
+    }
+
+    function formatBytes(bytes) {
+        if (bytes == null) return '--';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+        return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+    }
+
+    function updateStorageDesc() {
+        var descEl = document.getElementById('storage-usage-desc');
+        if (!descEl) return;
+        descEl.textContent = '正在统计…';
+        DB.getStorageUsage().then(function(info) {
+            var parts = [];
+            parts.push('已用 ' + formatBytes(info.total));
+            if (info.quota) {
+                parts.push('总可用 ' + formatBytes(info.quota));
+                var pct = info.quota ? (info.total / info.quota * 100) : 0;
+                parts.push('占用 ' + (pct < 0.1 ? '<0.1' : pct.toFixed(1)) + '%');
+            }
+            var d = info.detail || {};
+            var sub = [];
+            if (d.videoCount) sub.push('视频 ' + d.videoCount + ' 段 ' + formatBytes(d.videos));
+            if (d.photoCount) sub.push('照片 ' + d.photoCount + ' 张 ' + formatBytes(d.photos));
+            if (d.houseCount) sub.push('房源 ' + d.houseCount + ' 个 ' + formatBytes(d.houses));
+            if (d.noteCount) sub.push('记事 ' + d.noteCount + ' 条 ' + formatBytes(d.notes));
+            descEl.textContent = parts.join(' · ') + (sub.length ? '\n' + sub.join(' · ') : '');
+        }).catch(function() {
+            descEl.textContent = '统计失败';
+        });
     }
 
     function updateLegacyDesc() {
