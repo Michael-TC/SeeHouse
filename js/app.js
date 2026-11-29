@@ -57,6 +57,15 @@
         listEl.classList.toggle('fade-bottom', maxScroll > 4 && scrollTop < maxScroll - 4);
     }
 
+    function updateNoteListFade() {
+        var listEl = document.getElementById('note-list');
+        if (!listEl) return;
+        var scrollTop = listEl.scrollTop;
+        var maxScroll = listEl.scrollHeight - listEl.clientHeight;
+        listEl.classList.toggle('fade-top', scrollTop > 4);
+        listEl.classList.toggle('fade-bottom', maxScroll > 4 && scrollTop < maxScroll - 4);
+    }
+
     var pendingScrollTop = null;
 
     var houseBatchMode = false;
@@ -1474,12 +1483,12 @@
             listEl.innerHTML = '';
             if (keyword) {
                 notes = notes.filter(function(n) {
-                    return (n.title || '').toLowerCase().indexOf(keyword) !== -1 ||
-                           (n.content || '').toLowerCase().indexOf(keyword) !== -1;
+                    return (n.title || '').toLowerCase().indexOf(keyword) !== -1;
                 });
             }
             if (notes.length === 0) {
                 listEl.appendChild(UI.empty(keyword ? '没有匹配的记事' : '还没有记事，点击右上角添加'));
+                updateNoteListFade();
                 return;
             }
             notes.forEach(function(n) {
@@ -1505,6 +1514,7 @@
                 };
                 listEl.appendChild(card);
             });
+            updateNoteListFade();
         });
     }
 
@@ -2081,6 +2091,8 @@
         NAV = document.getElementById('bottom-nav');
         var houseListEl = document.getElementById('house-list');
         if (houseListEl) houseListEl.addEventListener('scroll', updateHouseListFade, { passive: true });
+        var noteListEl = document.getElementById('note-list');
+        if (noteListEl) noteListEl.addEventListener('scroll', updateNoteListFade, { passive: true });
         requestPersist();
         DB.open().then(function() {
             loadSettings();
