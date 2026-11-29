@@ -219,24 +219,36 @@ var DB = (function() {
         });
     }
 
-    function getFirstPhotoByHouse(houseId) {
+    function getFirstPhotoMap() {
         return open().then(function(db) {
             return new Promise(function(resolve, reject) {
+                var map = {};
                 var t = db.transaction('photos', 'readonly');
-                var req = t.objectStore('photos').index('houseId').openCursor(IDBKeyRange.only(houseId));
+                var req = t.objectStore('photos').openCursor();
                 req.onsuccess = function() {
                     var cur = req.result;
-                    if (cur) {
-                        resolve(cur.value);
-                    } else {
-                        resolve(null);
+                    if (!cur) {
+                        resolve(map);
+                        return;
                     }
+                    var p = cur.value || {};
+                    if (p.houseId && !map[p.houseId]) map[p.houseId] = p;
+                    cur['continue']();
                 };
                 req.onerror = function() {
                     reject(req.error || new Error('照片查询失败'));
                 };
             });
-        }).then(ensureData);
+        }).then(function(map) {
+            var keys = Object.keys(map);
+            return Promise.all(keys.map(function(k) {
+                return ensureData(map[k]).then(function(p) { return p; });
+            })).then(function(list) {
+                var out = {};
+                keys.forEach(function(k, idx) { out[k] = list[idx]; });
+                return out;
+            });
+        });
     }
 
     function addPhoto(photo) {
@@ -584,27 +596,49 @@ var DB = (function() {
         }).catch(function() {});
     }
 
+    function getPhotoStats() {
+        return open().then(function(db) {
+            return new Promise(function(resolve, reject) {
+                var count = 0;
+                var bytes = 0;
+                var t = db.transaction('photos', 'readonly');
+                var req = t.objectStore('photos').openCursor();
+                req.onsuccess = function() {
+                    var cur = req.result;
+                    if (!cur) {
+                        resolve({ count: count, bytes: bytes });
+                        return;
+                    }
+                    var p = cur.value || {};
+                    count++;
+                    if (p.data) bytes += textBytes(p.data);
+                    else if (p.blob && p.blob.size) bytes += p.blob.size;
+                    cur['continue']();
+                };
+                req.onerror = function() {
+                    reject(req.error || new Error('照片统计失败'));
+                };
+            });
+        });
+    }
+
     function getStorageUsage() {
         return Promise.all([
             getAllHouses(),
-            getAllRaw('photos'),
+            getPhotoStats(),
             getAllNotes(),
             getAllSettings(),
             getVideoStats()
         ]).then(function(res) {
             var houses = res[0] || [];
-            var photos = res[1] || [];
+            var photoStats = res[1] || { count: 0, bytes: 0 };
             var notes = res[2] || [];
             var settings = res[3] || {};
             var videoStats = res[4] || { count: 0, bytes: 0 };
             var houseBytes = textBytes(JSON.stringify(houses));
             var noteBytes = textBytes(JSON.stringify(notes));
             var settingBytes = textBytes(JSON.stringify(settings));
-            var photoBytes = 0;
-            photos.forEach(function(p) {
-                if (p.data) photoBytes += textBytes(p.data);
-                else if (p.blob && p.blob.size) photoBytes += p.blob.size;
-            });
+            var photoBytes = photoStats.bytes || 0;
             var videoBytes = videoStats.bytes || 0;
             var detail = {
                 houses: houseBytes,
@@ -612,7 +646,7 @@ var DB = (function() {
                 videos: videoBytes,
                 notes: noteBytes,
                 settings: settingBytes,
-                photoCount: photos.length,
+                photoCount: photoStats.count || 0,
                 videoCount: videoStats.count || 0,
                 houseCount: houses.length,
                 noteCount: notes.length
@@ -701,21 +735,31 @@ var DB = (function() {
             Promise.all(photos.map(normalizePhoto)),
             Promise.all(videos.map(normalizeVideo))
         ]).then(function(res) {
-            return clearAll().then(function() {
-                var jobs = [];
-                (data.houses || []).forEach(function(h) { jobs.push(putRaw('houses', h)); });
-                (data.notes || []).forEach(function(n) { jobs.push(putRaw('notes', n)); });
-                var settings = data.settings || {};
-                Object.keys(settings).forEach(function(k) {
-                    jobs.push(putRaw('settings', settings[k], k));
+            return open().then(function(db) {
+                return new Promise(function(resolve, reject) {
+                    var t;
+                    try {
+                        t = db.transaction(STORES, 'readwrite');
+                    } catch(e) {
+                        reject(e);
+                        return;
+                    }
+                    t.oncomplete = function() { resolve(); };
+                    t.onerror = function() { reject(t.error || new Error('导入失败')); };
+                    t.onabort = function() { reject(t.error || new Error('导入已中止')); };
+                    try {
+                        STORES.forEach(function(name) { t.objectStore(name).clear(); });
+                        (data.houses || []).forEach(function(h) { t.objectStore('houses').put(h); });
+                        (data.notes || []).forEach(function(n) { t.objectStore('notes').put(n); });
+                        var settings = data.settings || {};
+                        Object.keys(settings).forEach(function(k) { t.objectStore('settings').put(settings[k], k); });
+                        (res[0] || []).forEach(function(np) { t.objectStore('photos').put(np); });
+                        (res[1] || []).forEach(function(nv) { t.objectStore('videos').put(nv); });
+                    } catch(e) {
+                        try { t.abort(); } catch(e2) {}
+                        reject(e);
+                    }
                 });
-                res[0].forEach(function(np) {
-                    jobs.push(putRaw('photos', np));
-                });
-                res[1].forEach(function(nv) {
-                    jobs.push(putRaw('videos', nv));
-                });
-                return Promise.all(jobs);
             });
         });
     }
@@ -729,7 +773,7 @@ var DB = (function() {
         deleteHouse: deleteHouse,
         addPhoto: addPhoto,
         getPhotosByHouse: getPhotosByHouse,
-        getFirstPhotoByHouse: getFirstPhotoByHouse,
+        getFirstPhotoMap: getFirstPhotoMap,
         deletePhoto: deletePhoto,
         getAllPhotos: getAllPhotos,
         addVideo: addVideo,

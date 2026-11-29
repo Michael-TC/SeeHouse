@@ -350,10 +350,25 @@
     flex-shrink: 0;
 }
 
+#page-notes .page-content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+#page-notes .history-search-bar {
+    position: static;
+    flex-shrink: 0;
+    margin-bottom: var(--spacing-md);
+}
+
 .note-list {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
 }
 
 .note-card {

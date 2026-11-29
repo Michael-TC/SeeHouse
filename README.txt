@@ -5,9 +5,8 @@
 目录结构：
   index.html          主页面
   manifest.json       PWA 配置
-  sw.js               Service Worker（离线缓存）
   css/                样式（3 个文件）
-  js/                 逻辑（7 个文件）
+  js/                 逻辑（4 个文件）
   icons/              图标
 
 ================================================================
@@ -40,7 +39,7 @@
      → 勾选"初始化仓库" → 选"公开" → 创建
   3. 进入仓库页面 → 点"文件" tab → 右上角 + → 上传文件
   4. 把本目录所有文件和文件夹（index.html / css/ / js/ / icons/
-     / manifest.json / sw.js / README.txt）拖进去 → 底部点提交
+     / manifest.json / README.txt）拖进去 → 底部点提交
   5. 仓库页面顶部点"服务" tab → 左边 "Gitee Pages"
   6. Source 选 master 分支 + / (根目录) → 点"启动"
      （首次使用需要实名认证，绑身份证几分钟就过）
