@@ -919,6 +919,31 @@
     flex-shrink: 0;
 }
 
+.checklist-toolbar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-md);
+}
+
+.checklist-copy-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border: none;
+    background: none;
+    color: var(--accent-color);
+    font-size: var(--font-sm);
+    cursor: pointer;
+    padding: 4px 0;
+    transition: opacity 0.15s;
+}
+
+.checklist-copy-all:disabled {
+    color: var(--text-tertiary);
+    opacity: 0.5;
+    cursor: default;
+}
+
 .checklist-batch-del {
     display: inline-flex;
     align-items: center;

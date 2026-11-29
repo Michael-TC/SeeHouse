@@ -1,6 +1,7 @@
 (function() {
     var currentHouseId = null;
     var currentNoteId = null;
+    var currentNoteContent = '';
     var noteEditFromDetail = false;
     var isEditMode = false;
     var defaultRatings = ['采光', '噪音', '通勤', '装修', '户型'];
@@ -249,6 +250,77 @@
         updateChecklistToolbar(container);
     }
 
+    function copyTextToClipboard(text) {
+        return new Promise(function(resolve, reject) {
+            function fallbackCopy() {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.top = '0';
+                ta.style.left = '0';
+                ta.style.width = '1px';
+                ta.style.height = '1px';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                if (ta.setSelectionRange) {
+                    try { ta.setSelectionRange(0, text.length); } catch (e) {}
+                }
+                var ok = false;
+                try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+                document.body.removeChild(ta);
+                if (ok) resolve(true);
+                else reject(new Error('copy-failed'));
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function() { resolve(true); }, function() { fallbackCopy(); });
+            } else {
+                fallbackCopy();
+            }
+        });
+    }
+
+    function copyNoteText(text, btn) {
+        var t = (text || '').trim();
+        if (!t) { UI.toast('没有可复制的内容', 'error'); return; }
+        var oldHtml = btn ? btn.innerHTML : '';
+        copyTextToClipboard(text).then(function() {
+            UI.toast('已复制到剪贴板', 'success');
+            if (btn) {
+                btn.innerHTML = '<i class="ri-check-line"></i>';
+                setTimeout(function() { btn.innerHTML = oldHtml; }, 1500);
+            }
+        }).catch(function() {
+            UI.toast('复制失败，请长按选择复制', 'error');
+        });
+    }
+
+    function getItemTexts(container) {
+        var out = [];
+        if (!container) return out;
+        var spans = container.querySelectorAll('.checklist-item-text');
+        for (var i = 0; i < spans.length; i++) {
+            var t = (spans[i].textContent || '').trim();
+            if (t) out.push(t);
+        }
+        return out;
+    }
+
+    function copyItemsText(lines, btn) {
+        lines = lines || [];
+        if (lines.length === 0) { UI.toast('没有可复制的条目', 'error'); return; }
+        var oldHtml = btn.innerHTML;
+        copyTextToClipboard(lines.join('\n')).then(function() {
+            UI.toast('已复制 ' + lines.length + ' 条', 'success');
+            btn.innerHTML = '<i class="ri-check-line"></i> 已复制';
+            setTimeout(function() { btn.innerHTML = oldHtml; }, 1500);
+        }).catch(function() {
+            UI.toast('复制失败，请长按选择复制', 'error');
+        });
+    }
+
     function updateChecklistToolbar(itemsContainer) {
         if (!itemsContainer) return;
         var toolbar = itemsContainer.previousElementSibling;
@@ -271,6 +343,12 @@
         var allCb = toolbar.querySelector('.checklist-all-cb');
         var delBtn = toolbar.querySelector('.checklist-batch-del');
         var renderer = getChecklistRenderer(conf.settingKey);
+        var copyBtn = toolbar.querySelector('.checklist-copy-all');
+        if (copyBtn) {
+            copyBtn.onclick = function() {
+                copyItemsText(getItemTexts(itemsContainer), copyBtn);
+            };
+        }
 
         allCb.onchange = function() {
             var cbs = itemsContainer.querySelectorAll('.checklist-item-cb');
@@ -404,6 +482,12 @@
         if (toolbar && container) {
             var allCb = toolbar.querySelector('.checklist-all-cb');
             var delBtn = toolbar.querySelector('.checklist-batch-del');
+            var copyBtn = toolbar.querySelector('.checklist-copy-all');
+            if (copyBtn) {
+                copyBtn.onclick = function() {
+                    copyItemsText(getItemTexts(container), copyBtn);
+                };
+            }
             allCb.onchange = function() {
                 var cbs = container.querySelectorAll('.checklist-item-cb');
                 for (var i = 0; i < cbs.length; i++) cbs[i].checked = allCb.checked;
@@ -1289,8 +1373,10 @@
 
     function openNoteDetail(id) {
         currentNoteId = id;
+        currentNoteContent = '';
         DB.getNote(id).then(function(n) {
             if (!n) return;
+            currentNoteContent = n.content || '';
             document.getElementById('note-detail-title').textContent = n.title || '无标题';
             document.getElementById('note-detail-heading').textContent = n.title || '无标题';
             document.getElementById('note-detail-time').textContent =
@@ -1401,6 +1487,13 @@
             renderNoteList();
         };
         document.getElementById('btn-note-save').onclick = saveNote;
+        document.getElementById('btn-note-copy').onclick = function() {
+            var content = document.getElementById('input-note-content').value;
+            copyNoteText(content, this);
+        };
+        document.getElementById('btn-note-detail-copy').onclick = function() {
+            copyNoteText(currentNoteContent, this);
+        };
         document.getElementById('btn-note-detail-back').onclick = function() {
             showNav();
             UI.showPage('page-notes');

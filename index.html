@@ -74,7 +74,10 @@
                     <div class="checklist-card">
                         <div class="checklist-toolbar" id="default-ratings-toolbar">
                             <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
-                            <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                            <div class="checklist-toolbar-actions">
+                                <button class="checklist-copy-all" type="button"><i class="ri-file-copy-line"></i> 复制</button>
+                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                            </div>
                         </div>
                         <div id="default-ratings" class="checklist-items"></div>
                         <div class="checklist-add-row">
@@ -107,7 +110,10 @@
                         <div class="checklist-card">
                             <div class="checklist-toolbar" id="default-checklist-toolbar">
                                 <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
-                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                                <div class="checklist-toolbar-actions">
+                                    <button class="checklist-copy-all" type="button"><i class="ri-file-copy-line"></i> 复制</button>
+                                    <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                                </div>
                             </div>
                             <div id="default-checklist" class="checklist-items"></div>
                             <div class="checklist-add-row">
@@ -127,7 +133,10 @@
                         <div class="checklist-card">
                             <div class="checklist-toolbar" id="detail-checklist-toolbar">
                                 <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
-                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                                <div class="checklist-toolbar-actions">
+                                    <button class="checklist-copy-all" type="button"><i class="ri-file-copy-line"></i> 复制</button>
+                                    <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                                </div>
                             </div>
                             <div id="detail-checklist" class="checklist-items"></div>
                             <div class="checklist-add-row">
@@ -147,7 +156,10 @@
                         <div class="checklist-card">
                             <div class="checklist-toolbar" id="backup1-checklist-toolbar">
                                 <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
-                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                                <div class="checklist-toolbar-actions">
+                                    <button class="checklist-copy-all" type="button"><i class="ri-file-copy-line"></i> 复制</button>
+                                    <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                                </div>
                             </div>
                             <div id="backup1-checklist" class="checklist-items"></div>
                             <div class="checklist-add-row">
@@ -167,7 +179,10 @@
                         <div class="checklist-card">
                             <div class="checklist-toolbar" id="backup2-checklist-toolbar">
                                 <label class="checklist-all-wrap"><input type="checkbox" class="checklist-all-cb"> 全选</label>
-                                <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                                <div class="checklist-toolbar-actions">
+                                    <button class="checklist-copy-all" type="button"><i class="ri-file-copy-line"></i> 复制</button>
+                                    <button class="checklist-batch-del" disabled><i class="ri-delete-bin-line"></i> 删除所选</button>
+                                </div>
                             </div>
                             <div id="backup2-checklist" class="checklist-items"></div>
                             <div class="checklist-add-row">
@@ -196,6 +211,7 @@
                     <button id="btn-note-edit-back" class="icon-btn back-btn" title="返回"><i class="ri-arrow-left-s-line"></i></button>
                     <h1 class="header-title" id="note-edit-title">新建记事</h1>
                     <div class="header-actions">
+                        <button id="btn-note-copy" class="icon-btn" title="复制内容"><i class="ri-file-copy-line"></i></button>
                         <button id="btn-note-save" class="icon-btn" title="保存"><i class="ri-save-line"></i></button>
                     </div>
                 </header>
@@ -216,6 +232,7 @@
                     <button id="btn-note-detail-back" class="icon-btn back-btn" title="返回"><i class="ri-arrow-left-s-line"></i></button>
                     <h1 class="header-title" id="note-detail-title">记事详情</h1>
                     <div class="header-actions">
+                        <button id="btn-note-detail-copy" class="icon-btn" title="复制内容"><i class="ri-file-copy-line"></i></button>
                         <button id="btn-note-detail-edit" class="icon-btn" title="编辑"><i class="ri-edit-line"></i></button>
                     </div>
                 </header>
