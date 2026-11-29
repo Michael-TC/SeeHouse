@@ -29,12 +29,14 @@ var UI = (function() {
         var cancelBtn = document.getElementById('confirm-cancel');
         var okBtn = document.getElementById('confirm-ok');
         if (cancelBtn) cancelBtn.onclick = function() {
-            if (confirmCallbacks && confirmCallbacks.cancel) confirmCallbacks.cancel();
+            var cb = confirmCallbacks;
             closeConfirm();
+            if (cb && cb.cancel) cb.cancel();
         };
         if (okBtn) okBtn.onclick = function() {
-            if (confirmCallbacks && confirmCallbacks.ok) confirmCallbacks.ok();
+            var cb = confirmCallbacks;
             closeConfirm();
+            if (cb && cb.ok) cb.ok();
         };
     }
 

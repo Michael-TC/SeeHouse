@@ -1849,20 +1849,22 @@
         bindRatingTemplate();
 
         document.getElementById('btn-data-export').onclick = function() {
-            UI.toast('正在整理数据…', 'info');
-            DB.exportAll().then(function(data) {
-                var json = JSON.stringify(data);
-                var sizeMB = json.length / 1024 / 1024;
-                var blob = new Blob([json], { type: 'application/json' });
-                var url = URL.createObjectURL(blob);
-                var a = document.createElement('a');
-                a.href = url;
-                a.download = 'seehouse-backup-' + UI.formatDateTime(Date.now()).replace(/[: ]/g, '-') + '.json';
-                a.click();
-                setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-                UI.toast('已导出（' + sizeMB.toFixed(1) + ' MB）', 'success');
-            }).catch(function(err) {
-                UI.toast('导出失败: ' + err.message, 'error');
+            UI.confirm('导出数据', '将导出全部数据（房源、视频、照片、笔记、设置、评分项、清单模板），生成 JSON 备份文件。确定继续？', function() {
+                UI.toast('正在整理数据…', 'info');
+                DB.exportAll().then(function(data) {
+                    var json = JSON.stringify(data);
+                    var sizeMB = json.length / 1024 / 1024;
+                    var blob = new Blob([json], { type: 'application/json' });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'seehouse-backup-' + UI.formatDateTime(Date.now()).replace(/[: ]/g, '-') + '.json';
+                    a.click();
+                    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+                    UI.toast('已导出（' + sizeMB.toFixed(1) + ' MB）', 'success');
+                }).catch(function(err) {
+                    UI.toast('导出失败: ' + err.message, 'error');
+                });
             });
         };
         document.getElementById('btn-data-import').onclick = function() {
@@ -1887,7 +1889,7 @@
                 var photoCount = (data.photos || []).length;
                 var videoCount = (data.videos || []).length;
                 var extra = videoCount ? '、' + videoCount + ' 段视频' : '';
-                UI.confirm('导入数据', '将覆盖当前全部数据（房源、视频、照片、笔记、设置），并导入 ' +
+                UI.confirm('导入数据', '将覆盖当前全部数据（房源、视频、照片、笔记、设置、评分项、清单模板），并导入 ' +
                     data.houses.length + ' 个房源、' + photoCount + ' 张照片' + extra + '。此操作不可撤销，确定继续？', function() {
                     UI.toast('正在导入…', 'info');
                     DB.importAll(data).then(function() {
@@ -1912,7 +1914,7 @@
             e.target.value = '';
         };
         document.getElementById('btn-data-clear').onclick = function() {
-            UI.confirm('清除所有数据', '将永久删除全部房源、照片、笔记与设置，此操作不可恢复。建议先导出备份，确定继续？', function() {
+            UI.confirm('清除所有数据', '将永久删除全部房源、视频、照片、笔记、设置、评分项与清单模板，此操作不可恢复。建议先导出备份，确定继续？', function() {
                 UI.confirm('再次确认', '数据删除后无法找回，确定要删除吗？', function() {
                     DB.clearAll().then(function() {
                         UI.toast('所有数据已清除', 'success');
@@ -2094,10 +2096,10 @@
         var noteListEl = document.getElementById('note-list');
         if (noteListEl) noteListEl.addEventListener('scroll', updateNoteListFade, { passive: true });
         requestPersist();
+        initNav();
         DB.open().then(function() {
             loadSettings();
             renderHouseList();
-            initNav();
             DB.migrateVideoBlobs();
         }).catch(function(err) {
             UI.toast('数据库初始化失败: ' + err.message, 'error');
